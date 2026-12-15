@@ -209,11 +209,19 @@ export const SeedSchema = z.object({
 });
 export type Seed = z.infer<typeof SeedSchema>;
 
+/** A rejected pair/trio/quad in compact form; the app fills in the rest from the profiles. */
+export const ExcludedEntrySchema = z.object({
+  fragranceIds: z.array(id).min(2).max(4),
+  cohesion: z.number().int().min(1).max(2),
+  cohesionReason: z.string().min(1),
+});
+
 /** What a "Copy prompt for Claude" reply must look like. */
 export const ClaudeImportSchema = z.object({
   fragrance: FragranceSchema.optional(),
   wishlistItem: WishlistItemSchema.optional(),
   combos: z.array(ComboSchema).default([]),
+  excluded: z.array(ExcludedEntrySchema).default([]),
 }).refine((v) => v.fragrance || v.wishlistItem, 'Reply must include "fragrance" or "wishlistItem"');
 export type ClaudeImport = z.infer<typeof ClaudeImportSchema>;
 

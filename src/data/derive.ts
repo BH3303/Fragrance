@@ -176,3 +176,13 @@ export function composeDrydown(ids: string[], frags: Record<string, Fragrance>):
 export function pairKey(a: string, b: string): string {
   return [a, b].sort().join('+');
 }
+
+/**
+ * Distance weighted toward each scent's signature traits (dims where either scores high),
+ * so two scents that are both "a bit of everything" don't look identical.
+ */
+export function signatureDistance(a: Profile, b: Profile): number {
+  let num = 0, den = 0;
+  for (const d of PROFILE_DIMS) { const w = Math.max(a[d], b[d]) ** 2; num += w * (a[d] - b[d]) ** 2; den += w; }
+  return den ? Math.sqrt(num / den) : 0;
+}
