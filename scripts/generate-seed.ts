@@ -209,8 +209,8 @@ function addVariants(parent: Combo, hand?: Curated['variants']) {
       id: `${parent.id}--v${i + 1}`, ids: s.ids, ratio: s.ratio, sprays: s.sprays, cohesion: parent.cohesion,
       reason: `Ratio variant of ${parent.fragranceIds.map(name).join(' + ')}: ${label}.`,
       opening: s.opening, drydown: s.drydown, occasions: s.occasions, tempRange: s.tempRange,
-      testStatus: parent.testStatus === 'tested' ? 'partial' : 'prediction',
-      notes: s.notes ?? (parent.testStatus === 'tested' ? 'The parent ratio is tested; this ratio is only partly tested.' : ''),
+      testStatus: 'prediction',
+      notes: s.notes ?? (parent.testStatus !== 'prediction' ? 'The parent ratio has real test history; this ratio has not been tried.' : ''),
       parentId: parent.id, variantLabel: label, source: 'generated',
     }));
   });

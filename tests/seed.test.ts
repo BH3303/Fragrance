@@ -128,7 +128,7 @@ describe('seed data', () => {
 
   it('marks everything else as Prediction', () => {
     const nonPred = seed.combos.filter((c) => c.testStatus !== 'prediction').map((c) => c.id).sort();
-    expect(nonPred.every((id) => id.startsWith('p-hero-hawas') || id.startsWith('t-hero-hawas-myslf'))).toBe(true);
+    expect(nonPred).toEqual(['p-hero-hawas', 'p-hero-hawas--v1', 't-hero-hawas-myslf']);
   });
 
   it('keeps heavy sweet scents out of the lead in multi-fragrance recommendable combos', () => {
