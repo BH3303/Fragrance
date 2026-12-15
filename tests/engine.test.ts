@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import seedJson from '../src/data/seed.json';
+import { SeedSchema, type WearLog } from '../src/data/schema';
+import { blendProfile, cosine, profileVector } from '../src/data/derive';
+import { dewPointF, groupId, rankAll, recommend, seasonFor, type EngineContext } from '../src/engine/score';
+import { SCENARIOS, DEFAULT_INPUTS } from './scenarios';
+
+const seed = SeedSchema.parse(seedJson);
+const F = new Map(seed.fragrances.map((f) => [f.id, f]));
+const blend = (ids: string[], ratio?: number[]) => profileVector(blendProfile(ids.map((i) => F.get(i)!), ratio ?? ids.map((_, k) => (k === 0 ? 2 : 1))));
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+function ctx(over: Partial<EngineContext> = {}): EngineContext {
+  const sc = SCENARIOS[0];
+  return { fragrances: seed.fragrances, combos: seed.combos, wearLogs: [], conditions: sc.conditions,
+    inputs: { ...DEFAULT_INPUTS, ...sc.inputs }, now: new Date(sc.date), ...over };
+}
+
+describe('section 9 weather scenarios', () => {
+  for (const sc of SCENARIOS) {
+    it(`${sc.name}: top 3 includes ${sc.first.join(' + ')} or a closely matching profile`, () => {
+      const top = recommend(ctx({ conditions: sc.conditions, inputs: { ...DEFAULT_INPUTS, ...sc.inputs }, now: new Date(sc.date) }));
+      expect(top).toHaveLength(3);
+      const target = blend(sc.first);
+      const ok = top.some((r) => sameSet(r.combo.fragranceIds, sc.first)
+        || cosine(profileVector(blendProfile(r.combo.fragranceIds.map((i) => F.get(i)!), r.combo.ratio)), target) >= 0.95);
+      expect(ok, top.map((r) => r.combo.id).join(', ')).toBe(true);
+    });
+  }
+
+  it('favors warm scents in the cold and fresh scents in the heat', () => {
+    const coldTop = recommend(ctx({ conditions: SCENARIOS[2].conditions, now: new Date(SCENARIOS[2].date) }));
+    const hotTop = recommend(ctx({ conditions: SCENARIOS[5].conditions, now: new Date(SCENARIOS[5].date) }));
+    const warmth = (ids: string[], r: number[]) => blendProfile(ids.map((i) => F.get(i)!), r).warmth;
+    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(avg(coldTop.map((r) => warmth(r.combo.fragranceIds, r.combo.ratio)))).toBeGreaterThan(6);
+    expect(avg(hotTop.map((r) => warmth(r.combo.fragranceIds, r.combo.ratio)))).toBeLessThan(4);
+  });
+
+  it('never puts heavy sweet scents up front in hot humid weather', () => {
+    const ranked = rankAll(ctx({ conditions: SCENARIOS[5].conditions, now: new Date(SCENARIOS[5].date) }));
+    for (const r of ranked.slice(0, 15)) expect(['liquidbrun', 'naxos', 'rochas', 'hawas', 'myslf']).not.toContain(r.combo.dominantId);
+  });
+});
+
+describe('filters', () => {
+  it('respects single-only mode', () => {
+    const top = recommend(ctx({ inputs: { ...DEFAULT_INPUTS, mode: 'single' } }));
+    expect(top.every((r) => r.combo.fragranceIds.length === 1)).toBe(true);
+  });
+
+  it('excludes bottles that are sold or given away', () => {
+    const frs = seed.fragrances.map((f) => (f.id === 'hero' ? { ...f, status: 'sold' as const } : f));
+    const ranked = rankAll(ctx({ fragrances: frs }));
+    expect(ranked.some((r) => r.combo.fragranceIds.includes('hero'))).toBe(false);
+  });
+
+  it('never recommends excluded combos, but does recommend an overridden one', () => {
+    const ranked = rankAll(ctx());
+    expect(ranked.every((r) => r.combo.cohesion >= 3 || r.combo.override === 'include')).toBe(true);
+    const excluded = seed.combos.find((c) => c.id === 'p-bdc-naxos')!;
+    const combos = seed.combos.map((c) => (c.id === excluded.id ? { ...c, override: 'include' as const } : c));
+    const cold = SCENARIOS[1];
+    expect(rankAll(ctx({ combos, conditions: cold.conditions })).some((r) => r.combo.id === excluded.id)).toBe(true);
+  });
+
+  it('drops combos far outside their temperature range', () => {
+    const ranked = rankAll(ctx({ conditions: SCENARIOS[5].conditions }));
+    expect(ranked.some((r) => r.combo.id === 's-liquidbrun')).toBe(false);
+  });
+});
+
+describe('variety', () => {
+  it('shows only one variant per parent combo and diversifies the dominant fragrance', () => {
+    for (const sc of SCENARIOS) {
+      const top = recommend(ctx({ conditions: sc.conditions, inputs: { ...DEFAULT_INPUTS, ...sc.inputs }, now: new Date(sc.date) }));
+      expect(new Set(top.map((r) => groupId(r.combo))).size).toBe(3);
+      expect(new Set(top.map((r) => r.combo.dominantId)).size).toBe(3);
+    }
+  });
+
+  it('"Show another" skips what was already shown, including other variants of it', () => {
+    const first = recommend(ctx());
+    const next = recommend(ctx({ exclude: first.map((r) => groupId(r.combo)) }));
+    for (const r of next) expect(first.map((x) => groupId(x.combo))).not.toContain(groupId(r.combo));
+  });
+
+  it('"Surprise me" picks from the top pool with weighted randomness', () => {
+    let seedN = 1;
+    const rand = () => ((seedN = (seedN * 16807) % 2147483647) / 2147483647);
+    const pool = new Set(rankAll(ctx()).slice(0, 15).map((r) => r.combo.id));
+    const seen = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const top = recommend(ctx({ inputs: { ...DEFAULT_INPUTS, ...SCENARIOS[0].inputs, mode: 'surprise' }, random: rand }));
+      for (const r of top) { expect(pool.has(r.combo.id)).toBe(true); seen.add(r.combo.id); }
+    }
+    expect(seen.size).toBeGreaterThan(3);
+  });
+});
+
+describe('recency, ratings and test status', () => {
+  const log = (ids: string[], daysAgo: number, sprays: number, extra: Partial<WearLog> = {}): WearLog => ({
+    id: `l${Math.random()}`, date: new Date(new Date(SCENARIOS[0].date).getTime() - daysAgo * 86_400_000).toISOString(),
+    comboId: null, fragranceIds: ids, sprays: Object.fromEntries(ids.map((i) => [i, sprays])), weather: null,
+    occasion: null, testLevel: 'full', ratings: {}, compliments: null, notes: '', ...extra,
+  });
+  const scoreOf = (c: EngineContext, id: string) => rankAll(c).find((r) => r.combo.id === id)?.score ?? -Infinity;
+
+  it('penalizes fragrances worn in the last few days, more for recent and heavy wear', () => {
+    const base = scoreOf(ctx(), 'p-hero-hawas');
+    const yesterdayHeavy = scoreOf(ctx({ wearLogs: [log(['hero'], 1, 8)] }), 'p-hero-hawas');
+    const twoDaysLight = scoreOf(ctx({ wearLogs: [log(['hero'], 2, 2)] }), 'p-hero-hawas');
+    const longAgo = scoreOf(ctx({ wearLogs: [log(['hero'], 6, 8)] }), 'p-hero-hawas');
+    expect(yesterdayHeavy).toBeLessThan(twoDaysLight);
+    expect(twoDaysLight).toBeLessThan(base);
+    expect(longAgo).toBeCloseTo(base);
+    // configurable window
+    expect(scoreOf(ctx({ wearLogs: [log(['hero'], 3, 8)], recencyDays: 3 }), 'p-hero-hawas')).toBeLessThan(base);
+    expect(scoreOf(ctx({ wearLogs: [log(['hero'], 3, 8)], recencyDays: 1 }), 'p-hero-hawas')).toBeCloseTo(base);
+  });
+
+  it('boosts well-rated combos and flags low drydown ratings', () => {
+    const id = 'p-bdc-evoke';
+    const base = scoreOf(ctx(), id);
+    const good = ctx({ wearLogs: [log(['bdc', 'evoke'], 10, 6, { comboId: id, ratings: { opening: 5, drydown: 5 } })] });
+    const bad = ctx({ wearLogs: [log(['bdc', 'evoke'], 10, 6, { comboId: id, ratings: { opening: 4, drydown: 1 } })] });
+    expect(scoreOf(good, id)).toBeGreaterThan(base);
+    expect(scoreOf(bad, id)).toBeLessThan(base);
+    expect(rankAll(bad).find((r) => r.combo.id === id)!.risks.join(' ')).toMatch(/drydown low/);
+  });
+
+  it('gives tested combos a boost over the same combo as a prediction', () => {
+    const asPrediction = seed.combos.map((c) => (c.id === 'p-hero-hawas' ? { ...c, testStatus: 'prediction' as const, ratings: {} } : c));
+    expect(scoreOf(ctx(), 'p-hero-hawas')).toBeGreaterThan(scoreOf(ctx({ combos: asPrediction }), 'p-hero-hawas'));
+  });
+});
+
+describe('details', () => {
+  it('lowers spray counts in heat but never raises them', () => {
+    const hot = rankAll(ctx({ conditions: SCENARIOS[5].conditions }));
+    for (const r of hot.slice(0, 20)) for (const id of r.combo.fragranceIds) expect(r.sprays[id]).toBeLessThanOrEqual(r.combo.sprays[id]);
+    const top = hot[0];
+    expect(Object.values(top.sprays).reduce((a, b) => a + b, 0)).toBeLessThan(Object.values(top.combo.sprays).reduce((a, b) => a + b, 0));
+  });
+
+  it('builds a short why from the top factors', () => {
+    for (const r of recommend(ctx())) { expect(r.why.length).toBeGreaterThan(10); expect(r.why.split('. ').length).toBeLessThanOrEqual(3); }
+  });
+
+  it('computes Northern Hemisphere seasons and dew point', () => {
+    expect(seasonFor(new Date('2026-01-10'))).toBe('winter');
+    expect(seasonFor(new Date('2026-04-10'))).toBe('spring');
+    expect(seasonFor(new Date('2026-07-10'))).toBe('summer');
+    expect(seasonFor(new Date('2026-10-10'))).toBe('fall');
+    expect(dewPointF(86, 60)).toBeGreaterThan(68);
+    expect(dewPointF(86, 60)).toBeLessThan(72);
+  });
+});
