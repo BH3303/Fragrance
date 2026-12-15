@@ -72,9 +72,9 @@ export function Settings({ params }: { params: string[] }) {
       <div className="card stack small">
         {counts && (
           <table className="mono" style={{ borderCollapse: 'collapse' }}>
-            <thead><tr><th></th><th>Recommendable</th><th>Excluded</th><th>Variants</th></tr></thead>
+            <thead><tr><th></th><th>Cohesion 3+</th><th>Low 1–2</th><th>Variants</th></tr></thead>
             <tbody>{(['pair', 'trio', 'quad'] as const).map((k) => (
-              <tr key={k}><td>{k}s</td><td style={{ textAlign: 'center' }}>{counts[k].recommendable}</td><td style={{ textAlign: 'center' }}>{counts[k].excluded}</td><td style={{ textAlign: 'center' }}>{counts[k].variants}</td></tr>))}
+              <tr key={k}><td>{k}s</td><td style={{ textAlign: 'center' }}>{counts[k].strong}</td><td style={{ textAlign: 'center' }}>{counts[k].low}</td><td style={{ textAlign: 'center' }}>{counts[k].variants}</td></tr>))}
             </tbody>
           </table>
         )}

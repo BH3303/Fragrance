@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import seedJson from '../src/data/seed.json';
 import { SeedSchema, type WearLog } from '../src/data/schema';
 import { blendProfile, cosine, profileVector } from '../src/data/derive';
+import { hintMatch } from '../src/data/weatherHints';
 import { dewPointF, groupId, rankAll, recommend, seasonFor, type EngineContext } from '../src/engine/score';
 import { SCENARIOS, DEFAULT_INPUTS } from './scenarios';
 
 const seed = SeedSchema.parse(seedJson);
 const F = new Map(seed.fragrances.map((f) => [f.id, f]));
 const blend = (ids: string[], ratio?: number[]) => profileVector(blendProfile(ids.map((i) => F.get(i)!), ratio ?? ids.map((_, k) => (k === 0 ? 2 : 1))));
-const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 function ctx(over: Partial<EngineContext> = {}): EngineContext {
   const sc = SCENARIOS[0];
@@ -18,13 +18,19 @@ function ctx(over: Partial<EngineContext> = {}): EngineContext {
 
 describe('section 9 weather scenarios', () => {
   for (const sc of SCENARIOS) {
-    it(`${sc.name}: top 3 includes ${sc.first.join(' + ')} or a closely matching profile`, () => {
+    it(`${sc.name}: top 3 includes ${sc.first.join(' + ')} (or its owned stand-in) or a closely matching profile`, () => {
       const top = recommend(ctx({ conditions: sc.conditions, inputs: { ...DEFAULT_INPUTS, ...sc.inputs }, now: new Date(sc.date) }));
       expect(top).toHaveLength(3);
+      const available = (id: string) => ['owned', 'considering'].includes(F.get(id)!.status);
       const target = blend(sc.first);
-      const ok = top.some((r) => sameSet(r.combo.fragranceIds, sc.first)
+      // A pick that needs a bottle I no longer have also counts when its remaining partner leads a top-3 combo.
+      const partners = [sc.first, sc.alt].filter((s) => s.some((id) => !available(id))).flatMap((s) => s.filter(available));
+      const ok = top.some((r) => hintMatch(sc.first, r.combo.fragranceIds, available) || hintMatch(sc.alt, r.combo.fragranceIds, available)
+        || (r.combo.fragranceIds.length <= 2 && partners.includes(r.combo.dominantId))
         || cosine(profileVector(blendProfile(r.combo.fragranceIds.map((i) => F.get(i)!), r.combo.ratio)), target) >= 0.95);
       expect(ok, top.map((r) => r.combo.id).join(', ')).toBe(true);
+      // Bleu de Chanel is gone, so it never shows up.
+      expect(top.some((r) => r.combo.fragranceIds.includes('bdc'))).toBe(false);
     });
   }
 
@@ -55,13 +61,25 @@ describe('filters', () => {
     expect(ranked.some((r) => r.combo.fragranceIds.includes('hero'))).toBe(false);
   });
 
-  it('never recommends excluded combos, but does recommend an overridden one', () => {
-    const ranked = rankAll(ctx());
-    expect(ranked.every((r) => r.combo.cohesion >= 3 || r.combo.override === 'include')).toBe(true);
-    const excluded = seed.combos.find((c) => c.id === 'p-bdc-naxos')!;
-    const combos = seed.combos.map((c) => (c.id === excluded.id ? { ...c, override: 'include' as const } : c));
+  it('never recommends combos with a bottle I gave away, even ones I wore before', () => {
+    for (const sc of SCENARIOS) {
+      const ranked = rankAll(ctx({ conditions: sc.conditions, inputs: { ...DEFAULT_INPUTS, ...sc.inputs }, now: new Date(sc.date) }));
+      expect(ranked.some((r) => r.combo.fragranceIds.includes('bdc'))).toBe(false);
+    }
+  });
+
+  it('keeps low cohesion combos recommendable but ranks them lower; only my own exclusion removes a combo', () => {
     const cold = SCENARIOS[1];
-    expect(rankAll(ctx({ combos, conditions: cold.conditions })).some((r) => r.combo.id === excluded.id)).toBe(true);
+    const c2 = (combos = seed.combos) => ctx({ combos, conditions: cold.conditions, inputs: { ...DEFAULT_INPUTS, ...cold.inputs }, now: new Date(cold.date) });
+    const ranked = rankAll(c2());
+    expect(ranked.some((r) => r.combo.cohesion < 3)).toBe(true);
+    const low = seed.combos.find((c) => c.id === 'p-myslf-naxos')!;
+    const asLow = seed.combos.map((c) => (c.id === low.id ? { ...c, cohesion: 1 } : c));
+    const asHigh = seed.combos.map((c) => (c.id === low.id ? { ...c, cohesion: 4 } : c));
+    const score = (cs: typeof seed.combos) => rankAll(c2(cs)).find((r) => r.combo.id === low.id)!.score;
+    expect(score(asLow)).toBeLessThan(score(asHigh) - 1);
+    const excluded = seed.combos.map((c) => (c.id === low.id ? { ...c, override: 'exclude' as const } : c));
+    expect(rankAll(c2(excluded)).some((r) => r.combo.id === low.id)).toBe(false);
   });
 
   it('drops combos far outside their temperature range', () => {
@@ -120,10 +138,10 @@ describe('recency, ratings and test status', () => {
   });
 
   it('boosts well-rated combos and flags low drydown ratings', () => {
-    const id = 'p-bdc-evoke';
+    const id = 'p-hero-evoke';
     const base = scoreOf(ctx(), id);
-    const good = ctx({ wearLogs: [log(['bdc', 'evoke'], 10, 6, { comboId: id, ratings: { opening: 5, drydown: 5 } })] });
-    const bad = ctx({ wearLogs: [log(['bdc', 'evoke'], 10, 6, { comboId: id, ratings: { opening: 4, drydown: 1 } })] });
+    const good = ctx({ wearLogs: [log(['hero', 'evoke'], 10, 6, { comboId: id, ratings: { opening: 5, drydown: 5 } })] });
+    const bad = ctx({ wearLogs: [log(['hero', 'evoke'], 10, 6, { comboId: id, ratings: { opening: 4, drydown: 1 } })] });
     expect(scoreOf(good, id)).toBeGreaterThan(base);
     expect(scoreOf(bad, id)).toBeLessThan(base);
     expect(rankAll(bad).find((r) => r.combo.id === id)!.risks.join(' ')).toMatch(/drydown low/);

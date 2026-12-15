@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import {
   FRAGRANCE_STATUS, HUMIDITY, OCCASIONS, OCCASION_LABELS, PROFILE_DIMS, STATUS_LABELS, TIERS, TIMES,
-  isRecommendable, type Fragrance,
+  type Fragrance,
 } from '../data/schema';
 import { soloCombo } from '../data/build';
 import { sprayString } from '../data/derive';
@@ -34,7 +34,7 @@ function CollectionList() {
             <div className="section-title">{STATUS_LABELS[st]} · {list.length}</div>
             <div className="list">
               {list.map((f) => {
-                const n = combos?.filter((c) => c.fragranceIds.includes(f.id) && isRecommendable(c) && !c.parentId).length ?? 0;
+                const n = combos?.filter((c) => c.fragranceIds.includes(f.id) && c.cohesion >= 3 && !c.parentId).length ?? 0;
                 return (
                   <a key={f.id} className="listitem" href={`#/collection/${f.id}`}>
                     <div className="row between"><b>{f.name}</b>{f.tier !== 'regular' && <span className="badge">{f.tier === 'favorite' ? 'Favorite' : f.tier === 'cold_favorite' ? 'Cold-weather favorite' : 'Near favorite'}</span>}</div>
@@ -62,7 +62,8 @@ function BottleDetail({ id }: { id: string }) {
   if (!f) return <><TopBar title="Not found" backTo="collection" /></>;
   const names = nameMap(frags);
   const mine = (combos ?? []).filter((c) => c.fragranceIds.includes(id) && !c.parentId && c.fragranceIds.length > 1);
-  const rec = mine.filter(isRecommendable).sort((a, b) => b.cohesion - a.cohesion || a.fragranceIds.length - b.fragranceIds.length);
+  const rec = [...mine].sort((a, b) => b.cohesion - a.cohesion || a.fragranceIds.length - b.fragranceIds.length);
+  const strong = mine.filter((c) => c.cohesion >= 3).length;
   const myLogs = (logs ?? []).filter((l) => l.fragranceIds.includes(id));
   return (
     <>
@@ -80,10 +81,11 @@ function BottleDetail({ id }: { id: string }) {
           <dt>Best at</dt><dd>{f.tempRange.min}–{f.tempRange.max}°F · humidity {f.humidity}</dd>
           <dt>Occasions</dt><dd>{f.occasions.map((o) => OCCASION_LABELS[o]).join(', ')}</dd>
         </dl>
+        {f.notesSource && <p className="tiny muted" style={{ marginTop: 6 }}>Notes: {f.notesSource}</p>}
         {f.personalNotes && <p className="small" style={{ marginTop: 8 }}>{f.personalNotes}</p>}
       </div>
       <div className="card"><h2>Profile</h2><ProfileBars profile={f.profile} /></div>
-      <div className="section-title">In {rec.length} recommendable combos ({mine.length - rec.length} excluded)</div>
+      <div className="section-title">In {mine.length} combos ({strong} with cohesion 3+, {mine.length - strong} low)</div>
       <div className="list">
         {(showAll ? rec : rec.slice(0, 12)).map((c) => (
           <a key={c.id} className="listitem" href={`#/combos/${c.id}`}>
@@ -148,7 +150,7 @@ const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 export function FragranceForm({ initial, onSaved }: { initial?: Fragrance; onSaved: (id: string) => void }) {
   const frags = useFragrances();
   const [f, setF] = useState<Fragrance>(initial ?? {
-    id: '', name: '', house: '', version: '', status: 'owned', role: '', tier: 'regular', personalNotes: '',
+    id: '', name: '', house: '', version: '', status: 'owned', role: '', tier: 'regular', personalNotes: '', notesSource: '',
     notes: { top: [], heart: [], base: [] }, accords: [], family: '',
     profile: Object.fromEntries(PROFILE_DIMS.map((d) => [d, 3])) as Fragrance['profile'],
     projection: 3, longevity: 3, tempRange: { min: 45, max: 80 }, humidity: 'med',
@@ -224,6 +226,7 @@ export function FragranceForm({ initial, onSaved }: { initial?: Fragrance; onSav
       <div><span className="label">Best times</span><MultiChips value={f.times} onChange={(times) => set({ times })} options={TIMES.map((t) => ({ value: t, label: t.replace('_', ' ') }))} /></div>
       <Field label="How the opening smells (short phrase)"><input className="input" value={f.openingPhrase} onChange={(e) => set({ openingPhrase: e.target.value })} /></Field>
       <Field label="How the drydown smells (short phrase)"><input className="input" value={f.drydownPhrase} onChange={(e) => set({ drydownPhrase: e.target.value })} /></Field>
+      <Field label="Where the notes came from"><input className="input" placeholder="e.g. Fragrantica, Dec 2026" value={f.notesSource} onChange={(e) => set({ notesSource: e.target.value })} /></Field>
       <Field label="My notes"><textarea className="input" value={f.personalNotes} onChange={(e) => set({ personalNotes: e.target.value })} /></Field>
       <button className="btn primary block" onClick={save}>Save</button>
     </div>

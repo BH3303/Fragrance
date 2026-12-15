@@ -91,6 +91,8 @@ export const FragranceSchema = ScentProfileSchema.extend({
   role: z.string().min(1),
   tier: z.enum(TIERS).default('regular'),
   personalNotes: z.string().default(''),
+  /** Where the note pyramid came from, e.g. "verified Dec 2026". */
+  notesSource: z.string().default(''),
 });
 export type Fragrance = z.infer<typeof FragranceSchema>;
 
@@ -115,11 +117,11 @@ export const ComboSchema = z.object({
   /** Mood label, e.g. "Woody" or "Fruity date night". Empty for combos without variants. */
   variantLabel: z.string().default(''),
   application: z.string().min(1),
-  /** 1-2 = excluded (browsable, never recommended), 3+ = recommendable. */
+  /** 1-5. Low cohesion (1-2) ranks lower but is never filtered out. */
   cohesion: oneToFive,
   /** One line: why it works, or why it was left out. */
   cohesionReason: z.string().min(1),
-  /** Set when I override an exclusion (or force-exclude) by hand. */
+  /** "exclude" = I removed it from recommendations by hand. ("include" is kept for old backups.) */
   override: z.enum(['include', 'exclude']).nullable().default(null),
   opening: z.string().min(1),
   drydown: z.string().min(1),
@@ -152,6 +154,8 @@ export const WishlistItemSchema = ScentProfileSchema.extend({
   id,
   status: z.enum(WISH_STATUS),
   userNotes: z.string().default(''),
+  /** Owned bottle ids widely described as close alternatives (dupes) of this item. */
+  alternativeTo: z.array(z.string()).default([]),
 });
 export type WishlistItem = z.infer<typeof WishlistItemSchema>;
 
@@ -209,8 +213,8 @@ export const SeedSchema = z.object({
 });
 export type Seed = z.infer<typeof SeedSchema>;
 
-/** A rejected pair/trio/quad in compact form; the app fills in the rest from the profiles. */
-export const ExcludedEntrySchema = z.object({
+/** A low-cohesion pair/trio in compact form; the app fills in the rest from the profiles. */
+export const LowCohesionEntrySchema = z.object({
   fragranceIds: z.array(id).min(2).max(4),
   cohesion: z.number().int().min(1).max(2),
   cohesionReason: z.string().min(1),
@@ -221,16 +225,19 @@ export const ClaudeImportSchema = z.object({
   fragrance: FragranceSchema.optional(),
   wishlistItem: WishlistItemSchema.optional(),
   combos: z.array(ComboSchema).default([]),
-  excluded: z.array(ExcludedEntrySchema).default([]),
+  lowCohesion: z.array(LowCohesionEntrySchema).default([]),
 }).refine((v) => v.fragrance || v.wishlistItem, 'Reply must include "fragrance" or "wishlistItem"');
 export type ClaudeImport = z.infer<typeof ClaudeImportSchema>;
 
-/** Single source of truth for whether a combo may be recommended. */
+/**
+ * Single source of truth for whether a combo may be recommended.
+ * Nothing is excluded for low cohesion; only my own "exclude" override removes a combo.
+ * (Bottles I no longer own are filtered separately by the engine.)
+ */
 export function isRecommendable(c: Pick<Combo, 'cohesion' | 'override'>): boolean {
-  if (c.override === 'include') return true;
-  if (c.override === 'exclude') return false;
-  return c.cohesion >= 3;
+  return c.override !== 'exclude';
 }
+export const isLowCohesion = (c: Pick<Combo, 'cohesion'>) => c.cohesion < 3;
 export function comboKind(c: Pick<Combo, 'fragranceIds'>): 'single' | 'pair' | 'trio' | 'quad' {
   return (['single', 'pair', 'trio', 'quad'] as const)[c.fragranceIds.length - 1];
 }

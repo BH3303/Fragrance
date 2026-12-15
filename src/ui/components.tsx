@@ -40,8 +40,8 @@ export function ComboBadges({ combo }: { combo: Combo }) {
   return (
     <span className="row wrap" style={{ gap: 4 }}>
       <TestBadge status={combo.testStatus} />
-      {!isRecommendable(combo) && <span className="badge excluded">Excluded</span>}
-      {combo.override === 'include' && <span className="badge warn">Override: included</span>}
+      {combo.cohesion < 3 && <span className="badge warn">Low cohesion</span>}
+      {!isRecommendable(combo) && <span className="badge excluded">Excluded by you</span>}
       {combo.variantLabel && <span className="badge">{combo.variantLabel}</span>}
     </span>
   );

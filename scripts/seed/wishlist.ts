@@ -1,8 +1,8 @@
 import type { Reference, WishlistItem } from '../../src/data/schema';
 import { prof } from './fragrances';
 
-type W = Omit<WishlistItem, 'openingPhrase' | 'drydownPhrase' | 'version'> & { version?: string; openingPhrase?: string; drydownPhrase?: string };
-const w = (x: W): WishlistItem => ({ version: '', openingPhrase: 'see notes', drydownPhrase: 'see notes', ...x });
+type W = Omit<WishlistItem, 'openingPhrase' | 'drydownPhrase' | 'version' | 'alternativeTo' | 'notesSource'> & { alternativeTo?: string[]; version?: string; openingPhrase?: string; drydownPhrase?: string };
+const w = (x: W): WishlistItem => ({ alternativeTo: [], version: '', openingPhrase: 'see notes', drydownPhrase: 'see notes', ...x });
 
 const ALL_DAY = ['morning', 'afternoon', 'evening'] as const;
 
@@ -38,7 +38,8 @@ export const wishlist: WishlistItem[] = [
     accords: ['woody', 'aromatic', 'earthy', 'fresh spicy'], family: 'Woody aromatic',
     profile: prof([6, 2, 0, 1, 0, 0, 0, 1, 3, 9, 4, 3, 1]), projection: 3, longevity: 4,
     tempRange: { min: 40, max: 85 }, humidity: 'high', occasions: ['class', 'work', 'interview', 'dinner', 'travel'], times: [...ALL_DAY] }),
-  w({ id: 'gb-ingenious-ginger', name: 'Ingenious Ginger', house: 'Goldfield & Banks', status: 'candidate', userNotes: '',
+  w({ id: 'gb-ingenious-ginger', name: 'Ingenious Ginger', house: 'Goldfield & Banks', status: 'candidate',
+    userNotes: 'Likely redundant: Riiffs Taif is a close alternative (ginger-citrus opening, creamy musky drydown).', alternativeTo: ['taif'],
     notes: { top: ['ginger', 'bergamot', 'lemon'], heart: ['cardamom', 'tea'], base: ['sandalwood', 'amber', 'musk'] },
     accords: ['fresh spicy', 'citrus', 'woody'], family: 'Fresh spicy',
     profile: prof([7, 7, 1, 2, 0, 1, 0, 1, 4, 5, 8, 4, 2]), projection: 3, longevity: 3,
@@ -73,7 +74,8 @@ export const wishlist: WishlistItem[] = [
     accords: ['gourmand', 'sweet', 'vanilla'], family: 'Gourmand',
     profile: prof([2, 2, 1, 8, 8, 3, 1, 0, 3, 4, 4, 7, 5]), projection: 3, longevity: 4,
     tempRange: { min: 20, max: 60 }, humidity: 'low', occasions: ['date_night', 'home', 'going_out'], times: ['evening', 'late_night'] }),
-  w({ id: 'initio-musk-therapy', name: 'Musk Therapy', house: 'Initio', status: 'candidate', userNotes: '',
+  w({ id: 'initio-musk-therapy', name: 'Musk Therapy', house: 'Initio', status: 'candidate',
+    userNotes: 'Likely redundant: Maison Alhambra Infini Musk is a close alternative.', alternativeTo: ['infini'],
     notes: { top: ['bergamot', 'pink pepper'], heart: ['white musk', 'florals'], base: ['musk', 'sandalwood', 'patchouli'] },
     accords: ['musky', 'clean', 'woody', 'powdery'], family: 'Musk',
     profile: prof([6, 3, 0, 2, 0, 3, 3, 3, 10, 4, 1, 3, 4]), projection: 3, longevity: 4,
@@ -113,7 +115,7 @@ export const wishlist: WishlistItem[] = [
     accords: ['woody', 'aromatic', 'fresh'], family: 'Woody',
     profile: prof([6, 3, 0, 2, 0, 1, 1, 2, 4, 9, 3, 3, 2]), projection: 3, longevity: 4,
     tempRange: { min: 40, max: 85 }, humidity: 'high', occasions: ['class', 'work', 'interview', 'travel'], times: [...ALL_DAY] }),
-  w({ id: 'prada-lhomme', name: "L'Homme", house: 'Prada', status: 'not_priority', userNotes: 'Likely redundant with Evoke Gold.',
+  w({ id: 'prada-lhomme', name: "L'Homme", house: 'Prada', status: 'not_priority', userNotes: 'Likely redundant with Evoke Gold.', alternativeTo: ['evoke'],
     notes: { top: ['neroli', 'black pepper', 'cardamom'], heart: ['iris', 'violet', 'geranium'], base: ['amber', 'cedar', 'patchouli', 'sandalwood'] },
     accords: ['powdery', 'iris', 'clean', 'amber'], family: 'Powdery iris',
     profile: prof([6, 4, 0, 2, 0, 5, 7, 5, 4, 4, 3, 3, 3]), projection: 3, longevity: 3,

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { saveWearLog } from '../db/wear';
 import { useSettings } from '../db/settings';
-import { OCCASIONS, OCCASION_LABELS, TEST_LABELS, isRecommendable, type Occasion, type WearLog, type WeatherSnapshot } from '../data/schema';
+import { OCCASIONS, OCCASION_LABELS, TEST_LABELS, type Occasion, type WearLog, type WeatherSnapshot } from '../data/schema';
 import { sprayString } from '../data/derive';
 import { snapshot } from '../lib/weather';
 import { comboTitle, nameMap, uid, useCombos, useFragrances, useLocations, useWearLogs } from '../lib/useData';
@@ -89,7 +89,7 @@ export function LogForm({ initial = {}, onDone }: { initial?: LogInitial; onDone
   const matching = useMemo(() => {
     if (!combos || !ids.length) return [];
     const key = [...ids].sort().join('+');
-    return combos.filter((c) => [...c.fragranceIds].sort().join('+') === key && isRecommendable(c));
+    return combos.filter((c) => [...c.fragranceIds].sort().join('+') === key);
   }, [combos, ids]);
   const toggle = (id: string) => {
     const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].slice(0, 4);

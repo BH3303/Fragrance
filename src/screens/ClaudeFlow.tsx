@@ -68,9 +68,9 @@ export function ClaudeFlow({ target, onDone }: { target: Target; onDone: (id: st
           <div className="small muted">Opening: {item.openingPhrase}. Drydown: {item.drydownPhrase}.</div>
           {preview.data.fragrance && (
             <table className="small mono" style={{ borderCollapse: 'collapse' }}>
-              <thead><tr><th style={{ textAlign: 'left' }}></th><th>Recommendable</th><th>Excluded</th><th>Variants</th></tr></thead>
+              <thead><tr><th style={{ textAlign: 'left' }}></th><th>Cohesion 3+</th><th>Low 1–2</th><th>Variants</th></tr></thead>
               <tbody>{(['pair', 'trio', 'quad'] as const).map((k) => (
-                <tr key={k}><td>{k}s</td><td style={{ textAlign: 'center' }}>{preview.counts[k].recommendable}</td><td style={{ textAlign: 'center' }}>{preview.counts[k].excluded}</td><td style={{ textAlign: 'center' }}>{preview.counts[k].variants}</td></tr>))}
+                <tr key={k}><td>{k}s</td><td style={{ textAlign: 'center' }}>{preview.counts[k].strong}</td><td style={{ textAlign: 'center' }}>{preview.counts[k].low}</td><td style={{ textAlign: 'center' }}>{preview.counts[k].variants}</td></tr>))}
               </tbody>
             </table>
           )}

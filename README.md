@@ -54,17 +54,23 @@ Everything lives only on the phone. **Settings → Export backup** downloads one
 
 ### The index
 
-* Every owned bottle has a solo entry.
-* All 120 pairs and all 560 trios are stored with a cohesion score (1–5) and a one-line reason. Cohesion 3+ can be recommended; 1–2 are kept under **Combos → Excluded** with the reason, and you can override any of them.
-* 17 curated four-fragrance blends, each saying what it does that its trios and pairs don't.
+* Note pyramids are the verified ones (Dec 2026; shown on each bottle's page). Profile scores are derived from them.
+* Every bottle has a solo entry. Bottles you gave away or sold (Bleu de Chanel) keep their combos as history — tick **Include bottles I no longer have** in Combos → Filters — but are never recommended. Bleu de Chanel + Liquid Brun is marked as worn before.
+* All 120 pairs and all 560 trios are stored with a cohesion score (1–5) and a one-line reason. **Nothing is excluded**: low cohesion (1–2) only ranks lower and is browsable under **Combos → Low 1–2**. The only way a combo leaves recommendations is **Exclude from recommendations** on its page (undo with **Allow in recommendations again**).
+* Blending logic: a shared bridge (orange blossom/neroli, lavender, vanilla, cedar, musk) in both hearts/bases lifts a pair's cohesion (musk only for pairs that already work; vanilla not between two already-sweet scents); three orange-blossom scents in one trio cost a point and carry a risk; MYSLF Le Parfum, Liquid Brun and Naxos are heavy bases — fewer sprays, applied lower, and the drydown says which one takes over; light performers (Bubble Bath, Pure Soap, Infini, Sculpture, Rochas) get more sprays for the same share.
+* 22 curated four-fragrance blends, each saying what it does that its trios and pairs don't (none with three orange-blossom scents).
 * Every pair, trio and quad with cohesion 4+ has two extra ratio variants (separate combos sharing a `parentId`, each with its own mood label, tags and description). Today shows at most one variant per parent.
 
-Editing `scripts/seed/*` and re-running `npm run seed` regenerates the index. Bump `version` in `scripts/generate-seed.ts` to have installed apps pick up new seed entries (existing entries, and your edits, are left alone).
+Editing `scripts/seed/*` and re-running `npm run seed` regenerates the index. Bump `SEED_FILE_VERSION` in `scripts/generate-seed.ts` to have installed apps pick up new seed entries. Going to seed v3 also applies the verified-notes corrections to an installed app: seeded bottles, wishlist items and combos take the corrected data, while your bottle status/tier/notes, combo test status, ratings, exclusions and notes, and wishlist status/notes are kept; wear logs follow combos whose id changed. Hand edits to the *descriptions* of seeded combos are replaced. `npm run seed -- old-seed.json diff.txt` writes a list of combos whose cohesion crossed 3.
 
 ### Scoring
 
-Hard filters (bottle not owned/considering, cohesion < 3 unless overridden, >16°F outside a combo's range, low humidity tolerance on a muggy hot day, single-only mode), then a weighted sum of: temperature fit (window-average feels-like), warmth vs freshness, mugginess (dew point), sweetness in heat, wind and outdoor exposure, rain (minor), your weather starting points (minor), occasion, formality, setting, time of day, projection, duration, season (minor), your ratings, test status, favorites, cohesion, layering preference, and a recency penalty for anything worn in the last 1–3 days (configurable). The top 3 are diversified by dominant fragrance and parent combo. "Surprise me" draws from the top 15 with score-weighted randomness.
+Hard filters (bottle not owned/considering, combos you excluded by hand, >16°F outside a combo's range, low humidity tolerance on a muggy hot day, single-only mode), then a weighted sum of: temperature fit (window-average feels-like), warmth vs freshness, mugginess (dew point), sweetness in heat, wind and outdoor exposure, rain (minor), your weather starting points (minor; where a pick uses a bottle you no longer have, Hero or Dynasty stands in for Bleu de Chanel), occasion, formality, setting, time of day, projection, duration, season (minor), your ratings, test status, favorites, cohesion, layering preference, and a recency penalty for anything worn in the last 1–3 days (configurable). The top 3 are diversified by dominant fragrance and parent combo. "Surprise me" draws from the top 15 with score-weighted randomness.
+
+### Purchase Advisor
+
+Overlap compares notes, not just accord vectors: a note shared in both hearts/bases counts double (generic materials like musk, bergamot or amber count once), a shared bridge family counts once, and different signature notes (first two top notes and first heart note) push scents apart. Wishlist items can list `alternativeTo` (bottles you own that are widely called close alternatives); those are flagged "Likely redundant". Musk Therapy → Infini Musk, Ingenious Ginger → Taif and Prada L'Homme → Evoke Gold are seeded that way.
 
 ### Add with Claude
 
-Collection → **+ Add** (or Wishlist → **+ Add**): type the name, tap **Copy prompt for Claude**, paste it into a chat, paste the JSON reply back into **Import JSON**, review the preview (counts of recommendable/excluded pairs, trios, quads and variants, plus coverage warnings), then merge.
+Collection → **+ Add** (or Wishlist → **+ Add**): type the name, tap **Copy prompt for Claude**, paste it into a chat, paste the JSON reply back into **Import JSON**, review the preview (counts of cohesion 3+ / low-cohesion pairs, trios, quads and variants, plus coverage warnings), then merge.

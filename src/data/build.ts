@@ -1,5 +1,5 @@
 import type { Combo, Fragrance } from './schema';
-import { applicationText, autoRisks, composeDrydown, composeOpening, deriveTags, spraysFromRatio, totalSprays } from './derive';
+import { applicationText, autoRisks, composeDrydown, composeOpening, deriveTags, spraysFor, withDominance } from './derive';
 
 export interface BuildInput {
   id: string;
@@ -24,15 +24,16 @@ export function buildCombo(input: BuildInput, frags: Record<string, Fragrance>):
     return f;
   });
   const tags = deriveTags(items, input.ratio);
-  const sprays = input.sprays ?? spraysFromRatio(input.ids, input.ratio, totalSprays(items, input.ratio));
+  const sprays = input.sprays ?? spraysFor(input.ids, input.ratio, items);
   return {
     id: input.id, fragranceIds: input.ids, dominantId: input.ids[0], ratio: input.ratio, sprays,
     parentId: input.parentId ?? null, variantLabel: input.variantLabel ?? '',
     application: applicationText(input.ids, sprays, frags),
     cohesion: input.cohesion, cohesionReason: input.reason, override: null,
-    opening: input.opening || composeOpening(input.ids, frags), drydown: input.drydown || composeDrydown(input.ids, frags),
+    opening: input.opening || composeOpening(input.ids, frags),
+    drydown: input.drydown ? withDominance(input.drydown, input.ids, input.ratio, frags) : composeDrydown(input.ids, frags, input.ratio),
     ...tags,
-    risks: [...new Set([...(input.risks ?? []), ...(input.cohesion >= 3 ? autoRisks(input.ids, input.ratio, frags) : [])])],
+    risks: [...new Set([...(input.risks ?? []), ...autoRisks(input.ids, input.ratio, frags)])],
     testStatus: 'prediction', ratings: {}, source: input.source, notes: '',
   };
 }

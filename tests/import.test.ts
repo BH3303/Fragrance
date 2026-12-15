@@ -13,23 +13,28 @@ describe('Add with Claude', () => {
   it('builds a prompt with the collection, schemas and coverage rules', () => {
     const p = buildPrompt('collection', 'Velixir Icarus', seed.fragrances);
     expect(p).toContain('Velixir Icarus');
-    expect(p).toContain('Expect 16 pairs and 120 trios');
+    expect(p).toContain('Expect 15 pairs and 105 trios');
+    expect(p).not.toContain('"id":"bdc"');
+    expect(p).toMatch(/NOTHING IS EXCLUDED/);
+    expect(p).toMatch(/Bridges/);
+    expect(p).toMatch(/notesSource/);
     expect(p).toMatch(/RATIO VARIANTS/);
     expect(p).toMatch(/QUADS/);
     expect(p).toContain('"id":"hero"');
     expect(p).toContain('cohesionReason');
   });
 
-  it('validates a reply, expands compact exclusions, forces Prediction and reports coverage', () => {
-    const reply = JSON.stringify({ fragrance: icarus, combos: [pair, variant], excluded: [{ fragranceIds: ['icarus', 'naxos'], cohesion: 1, cohesionReason: 'Pear and honey tobacco clash.' }] });
+  it('validates a reply, expands compact low-cohesion entries, forces Prediction and reports coverage', () => {
+    const reply = JSON.stringify({ fragrance: icarus, combos: [pair, variant], lowCohesion: [{ fragranceIds: ['icarus', 'naxos'], cohesion: 1, cohesionReason: 'Pear and honey tobacco clash.' }] });
     const r = parseImport(reply, seed.fragrances, existing);
-    expect(r.counts.pair).toEqual({ recommendable: 1, excluded: 1, variants: 1 });
+    expect(r.counts.pair).toEqual({ strong: 1, low: 1, variants: 1 });
     expect(r.combos.every((c) => c.testStatus === 'prediction' && c.source === 'imported')).toBe(true);
     const ex = r.combos.find((c) => c.id === 'p-icarus-naxos')!;
-    expect(ex.cohesionReason).toMatch(/^Left out/);
+    expect(ex.cohesionReason).toMatch(/^Low cohesion: /);
+    expect(ex.override).toBeNull();
     expect(r.combos.some((c) => c.id === 's-icarus')).toBe(true);
-    expect(r.warnings.join(' ')).toMatch(/Missing 14 pair/);
-    expect(r.warnings.join(' ')).toMatch(/Missing 120 of 120 trios/);
+    expect(r.warnings.join(' ')).toMatch(/Missing 13 pair/);
+    expect(r.warnings.join(' ')).toMatch(/Missing 105 of 105 trios/);
   });
 
   it('rejects replies that reference unknown bottles or break the schema', () => {

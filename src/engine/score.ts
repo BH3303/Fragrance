@@ -4,7 +4,7 @@ import {
 } from '../data/schema';
 import { blendProfile, normalize } from '../data/derive';
 import { ENGINE, RELATED_OCCASIONS, WEIGHTS } from './config';
-import { WEATHER_HINTS, sameSet } from '../data/weatherHints';
+import { WEATHER_HINTS, hintMatch } from '../data/weatherHints';
 import type { Conditions, Factor, Inputs, Recommendation } from './types';
 
 export interface EngineContext {
@@ -154,8 +154,15 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
     if (h.precip === 'rain' && !rainNow) continue;
     if (h.precip === 'dry' && rainNow) continue;
     if (h.muggy === 'humid' && muggy === 'low') continue;
-    const first = sameSet(h.first, combo.fragranceIds), alt = sameSet(h.alt, combo.fragranceIds);
-    if (first || alt) add('startingPoint', first ? 1 : 0.6, W.startingPoint, `One of your own picks for ${h.label.toLowerCase()} weather.`);
+    const available = (id: string) => { const f = frags.get(id); return !!f && (f.status === 'owned' || f.status === 'considering'); };
+    const first = hintMatch(h.first, combo.fragranceIds, available), alt = first ? null : hintMatch(h.alt, combo.fragranceIds, available);
+    const m = first ?? alt;
+    if (!m) continue;
+    const strength = (first ? 1 : 0.6) * (m.kind === 'standin' ? 0.8 : 1);
+    const why = m.kind === 'exact'
+      ? `One of your own picks for ${h.label.toLowerCase()} weather.`
+      : `Your ${h.label.toLowerCase()} pick, with ${m.replaced.map(([g, s]) => `${frags.get(s)!.name} standing in for ${frags.get(g)?.name ?? g}`).join(' and ')}.`;
+    add('startingPoint', strength, W.startingPoint, why);
   }
 
   // ---- occasion ----

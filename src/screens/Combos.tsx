@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import { comboLogStats } from '../db/wear';
 import {
   HUMIDITY, OCCASIONS, OCCASION_LABELS, SEASONS, SETTINGS, TEST_LABELS, TEST_STATUS, TIMES,
-  comboKind, isRecommendable, type Combo, type Fragrance,
+  comboKind, isLowCohesion, isRecommendable, type Combo, type Fragrance,
 } from '../data/schema';
 import { buildCombo } from '../data/build';
 import { sprayString } from '../data/derive';
@@ -20,7 +20,7 @@ export function Combos({ params, query }: { params: string[]; query: URLSearchPa
   return <ComboList initialFragrance={query.get('f') ?? ''} />;
 }
 
-type Tab = 'rec' | 'excluded' | 'all';
+type Tab = 'strong' | 'low' | 'all';
 const PAGE = 40;
 
 function ComboList({ initialFragrance }: { initialFragrance: string }) {
@@ -28,7 +28,7 @@ function ComboList({ initialFragrance }: { initialFragrance: string }) {
   const frags = useFragrances();
   const logs = useWearLogs();
   const names = nameMap(frags);
-  const [tab, setTab] = useState<Tab>('rec');
+  const [tab, setTab] = useState<Tab>('strong');
   const [q, setQ] = useState('');
   const [frag, setFrag] = useState(initialFragrance);
   const [kind, setKind] = useState('');
@@ -37,6 +37,7 @@ function ComboList({ initialFragrance }: { initialFragrance: string }) {
   const [occasion, setOccasion] = useState('');
   const [rating, setRating] = useState('');
   const [variants, setVariants] = useState(false);
+  const [history, setHistory] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [showFilters, setShowFilters] = useState(!!initialFragrance);
 
@@ -51,11 +52,14 @@ function ComboList({ initialFragrance }: { initialFragrance: string }) {
   }, [combos, logs]);
   const lowDry = useMemo(() => new Set((combos ?? []).filter((c) => comboLogStats(logs ?? [], c.id).lowDrydown).map((c) => c.id)), [combos, logs]);
 
+  /** Bottles I no longer have: their combos are history, hidden unless asked for. */
+  const gone = useMemo(() => new Set((frags ?? []).filter((f) => f.status === 'sold' || f.status === 'gave_away').map((f) => f.id)), [frags]);
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return (combos ?? []).filter((c) => {
-      if (tab === 'rec' && !isRecommendable(c)) return false;
-      if (tab === 'excluded' && isRecommendable(c)) return false;
+      if (tab === 'strong' && isLowCohesion(c)) return false;
+      if (tab === 'low' && !isLowCohesion(c)) return false;
+      if (!history && !frag && c.fragranceIds.some((id) => gone.has(id))) return false;
       if (!variants && c.parentId) return false;
       if (frag && !c.fragranceIds.includes(frag)) return false;
       if (kind && comboKind(c) !== kind) return false;
@@ -72,15 +76,15 @@ function ComboList({ initialFragrance }: { initialFragrance: string }) {
       return true;
     }).sort((a, b) => {
       const ts = { tested: 0, partial: 1, prediction: 2 };
-      return ts[a.testStatus] - ts[b.testStatus] || (tab === 'excluded' ? a.cohesion - b.cohesion : b.cohesion - a.cohesion)
+      return ts[a.testStatus] - ts[b.testStatus] || (tab === 'low' ? a.cohesion - b.cohesion : b.cohesion - a.cohesion)
         || a.fragranceIds.length - b.fragranceIds.length || comboTitle(a, names).localeCompare(comboTitle(b, names));
     });
-  }, [combos, tab, q, frag, kind, status, season, occasion, rating, variants, names, ratedAvg, lowDry]);
+  }, [combos, tab, q, frag, kind, status, season, occasion, rating, variants, history, gone, names, ratedAvg, lowDry]);
 
   const counts = useMemo(() => {
-    const ps = (combos ?? []).filter((c) => !c.parentId);
-    return { rec: ps.filter(isRecommendable).length, excluded: ps.filter((c) => !isRecommendable(c)).length, all: ps.length };
-  }, [combos]);
+    const ps = (combos ?? []).filter((c) => !c.parentId && (history || !c.fragranceIds.some((id) => gone.has(id))));
+    return { strong: ps.filter((c) => !isLowCohesion(c)).length, low: ps.filter(isLowCohesion).length, all: ps.length };
+  }, [combos, history, gone]);
   const active = (frags ?? []).filter((f) => f.status === 'owned' || f.status === 'considering');
 
   return (
@@ -88,7 +92,7 @@ function ComboList({ initialFragrance }: { initialFragrance: string }) {
       <TopBar title="Combos" right={<a className="btn primary small" href="#/combos/new">+ Custom</a>} />
       <div className="stack" style={{ marginBottom: 12 }}>
         <Segmented value={tab} onChange={(t) => { setTab(t); setLimit(PAGE); }} options={[
-          { value: 'rec', label: `Recommendable ${counts.rec}` }, { value: 'excluded', label: `Excluded ${counts.excluded}` }, { value: 'all', label: `All ${counts.all}` }]} />
+          { value: 'strong', label: `Cohesion 3+ ${counts.strong}` }, { value: 'low', label: `Low 1–2 ${counts.low}` }, { value: 'all', label: `All ${counts.all}` }]} />
         <div className="row">
           <input className="input grow" type="search" placeholder="Search names, notes, descriptions…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
           <button className={`btn small ${showFilters ? 'primary' : ''}`} onClick={() => setShowFilters(!showFilters)}>Filters</button>
@@ -96,7 +100,7 @@ function ComboList({ initialFragrance }: { initialFragrance: string }) {
         {showFilters && (
           <div className="card tight stack">
             <div className="grid2">
-              <Field label="Fragrance"><select className="input" value={frag} onChange={(e) => setFrag(e.target.value)}><option value="">Any</option>{active.map((f) => <option key={f.id} value={f.id}>{names[f.id]}</option>)}</select></Field>
+              <Field label="Fragrance"><select className="input" value={frag} onChange={(e) => setFrag(e.target.value)}><option value="">Any</option>{(history ? frags ?? [] : active).map((f) => <option key={f.id} value={f.id}>{names[f.id]}</option>)}</select></Field>
               <Field label="Size"><select className="input" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">Any</option><option value="single">Single</option><option value="pair">Pair</option><option value="trio">Trio</option><option value="quad">Quad</option></select></Field>
               <Field label="Tested"><select className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Any</option>{TEST_STATUS.map((s) => <option key={s} value={s}>{TEST_LABELS[s]}</option>)}</select></Field>
               <Field label="Season"><select className="input" value={season} onChange={(e) => setSeason(e.target.value)}><option value="">Any</option>{SEASONS.map((s) => <option key={s} value={s}>{s}</option>)}</select></Field>
@@ -104,6 +108,7 @@ function ComboList({ initialFragrance }: { initialFragrance: string }) {
               <Field label="Rating"><select className="input" value={rating} onChange={(e) => setRating(e.target.value)}><option value="">Any</option><option value="rated">Rated</option><option value="4">4+ average</option><option value="low">Low drydown</option></select></Field>
             </div>
             <label className="row small"><input type="checkbox" checked={variants} onChange={(e) => setVariants(e.target.checked)} /> Show ratio variants as separate rows</label>
+            <label className="row small"><input type="checkbox" checked={history} onChange={(e) => { setHistory(e.target.checked); setLimit(PAGE); }} /> Include bottles I no longer have</label>
           </div>
         )}
       </div>
@@ -123,7 +128,7 @@ function ComboRow({ c, names }: { c: Combo; names: Record<string, string> }) {
         <b className="grow">{comboTitle(c, names)}</b>
         <span className="tiny muted mono">cohesion {c.cohesion}</span>
       </div>
-      {isRecommendable(c) && <div className="small mono">{sprayString(c, names)}</div>}
+      <div className="small mono">{sprayString(c, names)}</div>
       <div className="tiny muted" style={{ margin: '2px 0 4px' }}>{c.cohesionReason}</div>
       <ComboBadges combo={c} />
     </a>
@@ -146,19 +151,18 @@ function ComboDetail({ id }: { id: string }) {
   const names = nameMap(frags);
   const stats = comboLogStats(logs ?? [], c.id);
   const rec = isRecommendable(c);
-  const setOverride = async (override: Combo['override']) => { await db.combos.update(c.id, { override }); toast(override === 'include' ? 'Included in recommendations' : override === 'exclude' ? 'Excluded from recommendations' : 'Override cleared'); };
+  const gone = c.fragranceIds.filter((id) => { const f = frags?.find((x) => x.id === id); return f && (f.status === 'sold' || f.status === 'gave_away'); }).map((id) => names[id]);
+  const setOverride = async (override: Combo['override']) => { await db.combos.update(c.id, { override }); toast(override === 'exclude' ? 'Excluded from recommendations' : 'Back in recommendations'); };
   return (
     <>
       <TopBar title={comboTitle(c, names)} backTo="combos" right={<a className="btn small" href={`#/combos/${c.id}/edit`}>Edit</a>} />
       <div className="card">
         <div className="row between"><ComboBadges combo={c} /><span className="small muted">cohesion {c.cohesion}/5</span></div>
-        <p className="small" style={{ marginTop: 8 }}><b>{rec ? 'Why it works:' : 'Why it was left out:'}</b> {c.cohesionReason}</p>
-        {rec ? (
-          <>
-            <div className="sprays mono" style={{ fontSize: '1.1rem', fontWeight: 600, margin: '8px 0' }}>{sprayString(c, names)}</div>
-            <div className="small muted">{c.fragranceIds.length > 1 ? `${names[c.dominantId]} leads · ratio ${c.ratio.join(' : ')}` : 'Solo'}</div>
-          </>
-        ) : null}
+        <p className="small" style={{ marginTop: 8 }}><b>{isLowCohesion(c) ? 'Why it scores low:' : 'Why it works:'}</b> {c.cohesionReason}</p>
+        {isLowCohesion(c) && rec && <p className="tiny muted">Low cohesion combos still show up in recommendations, just ranked lower.</p>}
+        {gone.length > 0 && <p className="tiny muted">Uses {gone.join(', ')}, which you no longer have; kept as history and never recommended.</p>}
+        <div className="sprays mono" style={{ fontSize: '1.1rem', fontWeight: 600, margin: '8px 0' }}>{sprayString(c, names)}</div>
+        <div className="small muted">{c.fragranceIds.length > 1 ? `${names[c.dominantId]} leads · ratio ${c.ratio.join(' : ')}` : 'Solo'}</div>
         <p className="small"><b>How:</b> {c.application}</p>
         <p className="small"><b>Opening:</b> {c.opening}</p>
         <p className="small"><b>Drydown:</b> {c.drydown}</p>
@@ -192,10 +196,9 @@ function ComboDetail({ id }: { id: string }) {
         </>
       )}
       <div className="stack" style={{ marginTop: 12 }}>
-        {rec && <button className="btn primary block" onClick={() => setLogging(true)}>Log a wear</button>}
-        {!rec && c.override !== 'include' && <button className="btn block" onClick={() => setOverride('include')}>Override: allow in recommendations</button>}
-        {rec && c.override !== 'exclude' && <button className="btn block" onClick={() => setOverride('exclude')}>Exclude from recommendations</button>}
-        {c.override && <button className="btn block" onClick={() => setOverride(null)}>Clear override</button>}
+        <button className="btn primary block" onClick={() => setLogging(true)}>Log a wear</button>
+        {c.override !== 'exclude' && <button className="btn block" onClick={() => setOverride('exclude')}>Exclude from recommendations</button>}
+        {c.override && <button className="btn block" onClick={() => setOverride(null)}>Allow in recommendations again</button>}
         {(c.source === 'manual' || c.source === 'imported') && <button className="btn danger block" onClick={async () => { if (confirm('Delete this combo?')) { await db.combos.delete(c.id); go('combos'); } }}>Delete combo</button>}
       </div>
       {logging && <Sheet title="Log this wear" onClose={() => setLogging(false)}><LogForm initial={{ comboId: c.id, fragranceIds: c.fragranceIds, sprays: c.sprays }} onDone={() => setLogging(false)} /></Sheet>}

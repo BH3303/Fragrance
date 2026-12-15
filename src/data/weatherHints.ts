@@ -23,3 +23,29 @@ export const WEATHER_HINTS: WeatherHint[] = [
 ];
 
 export const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+/**
+ * Owned stand-ins for bottles that appear in the starting points but are gone.
+ * Bleu de Chanel's job (fresh ambery woods backbone) falls to Hero's dry cedar or Dynasty's tea-cedar.
+ */
+export const STAND_INS: Record<string, string[]> = { bdc: ['hero', 'dynasty'] };
+
+/**
+ * How a combo matches a starting-point set: 'exact', 'standin' (a gone bottle replaced by one of its stand-ins), or null.
+ */
+export function hintMatch(hint: string[], combo: string[], available: (id: string) => boolean): { kind: 'exact' | 'standin'; replaced: [string, string][] } | null {
+  if (sameSet(hint, combo)) return { kind: 'exact', replaced: [] };
+  if (hint.length !== combo.length) return null;
+  const replaced: [string, string][] = [];
+  const rest = [...combo];
+  for (const id of hint) {
+    const i = rest.indexOf(id);
+    if (i >= 0) { rest.splice(i, 1); continue; }
+    if (available(id)) return null;
+    const sub = (STAND_INS[id] ?? []).find((s) => rest.includes(s) && !hint.includes(s));
+    if (!sub) return null;
+    rest.splice(rest.indexOf(sub), 1);
+    replaced.push([id, sub]);
+  }
+  return rest.length === 0 && replaced.length ? { kind: 'standin', replaced } : null;
+}

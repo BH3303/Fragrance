@@ -1,5 +1,5 @@
 import { PROFILE_DIMS, OCCASION_LABELS, type Fragrance, type Profile, type ProfileDim, type Reference, type WishlistItem } from '../data/schema';
-import { signatureDistance, TRAIT_WORDS } from '../data/derive';
+import { BRIDGES, signatureDistance, TRAIT_WORDS } from '../data/derive';
 
 type Scent = Pick<Fragrance, 'name' | 'profile' | 'notes' | 'accords' | 'projection' | 'longevity' | 'tempRange' | 'humidity' | 'occasions'>;
 export type Overlap = 'substantial' | 'moderate' | 'minor';
@@ -24,19 +24,65 @@ export function laneOf(p: Profile): Lane {
   return (Object.keys(LANES) as Lane[]).sort((a, b) => LANES[b](p) - LANES[a](p))[0];
 }
 
-const allNotes = (s: Pick<Scent, 'notes' | 'accords'>) => new Set([...s.notes.top, ...s.notes.heart, ...s.notes.base].map((n) => n.toLowerCase()));
+/** Words that describe a note's form or origin rather than what it smells like. */
+const QUALIFIERS = /\b(absolute|oil|oils|accord|essence|extract|bourbon|new caledonian|haitian|madagascar|indonesian|petals?|bean|leaf|trio of|white|blonde|pink|black|sambac|clary)\b/g;
+export function coreNote(n: string): string {
+  const c = n.toLowerCase().replace(QUALIFIERS, '').replace(/wood\b/, '').replace(/\s+/g, ' ').trim();
+  return c.replace(/s$/, '') || n.toLowerCase();
+}
+type Tier = 'top' | 'heart' | 'base';
+const GENERIC = /^(musk|bergamot|amber|ambergri|sandal|cedar|vanilla|patchouli|lemon|mandarin|tonka|vetiver)/;
+const tiered = (s: Pick<Scent, 'notes'>) => (['top', 'heart', 'base'] as Tier[]).flatMap((t) => s.notes[t].map((n) => ({ t, n, c: coreNote(n) })));
+const sameNote = (a: string, b: string) => a === b || (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a)));
+
 export function sharedNotes(a: Scent, b: Scent): string[] {
-  const nb = allNotes(b);
-  return [...allNotes(a)].filter((n) => nb.has(n) || [...nb].some((m) => m.includes(n) || n.includes(m)));
+  const nb = tiered(b);
+  return [...new Set(tiered(a).filter((x) => nb.some((y) => sameNote(x.c, y.c))).map((x) => x.n.toLowerCase()))];
+}
+
+/**
+ * Note-level overlap: a note shared in the heart or base counts double (that's what you smell for hours),
+ * a shared top note counts once, and a shared bridge family (orange blossom/neroli, lavender, vanilla, cedar, musk)
+ * in both hearts/bases counts once more even when the exact notes differ.
+ */
+export function noteOverlap(a: Scent, b: Scent): { score: number; shared: string[] } {
+  const na = tiered(a), nb = tiered(b);
+  let score = 0;
+  const shared: string[] = [];
+  for (const x of na) {
+    const hit = nb.filter((y) => sameNote(x.c, y.c));
+    if (!hit.length || shared.includes(x.c)) continue;
+    shared.push(x.c);
+    // Generic materials (musk, bergamot, amber...) are in half of all perfumes, so they count once wherever they sit.
+    score += !GENERIC.test(x.c) && x.t !== 'top' && hit.some((y) => y.t !== 'top') ? 2 : 1;
+  }
+  // Bridge families count when the exact notes differ (neroli vs orange blossom, cedar vs cedarwood oils).
+  const hb = (s: typeof na) => s.filter((x) => x.t !== 'top').map((x) => x.n);
+  for (const re of Object.values(BRIDGES)) {
+    const sa = hb(na).filter((n) => re.test(n)), sb = hb(nb).filter((n) => re.test(n));
+    if (sa.length && sb.length && !sa.some((n) => sb.some((m) => sameNote(coreNote(n), coreNote(m))))) score += 1;
+  }
+  return { score, shared };
+}
+
+/**
+ * Signature notes: the first two top notes and the first heart note, which define what a scent smells like
+ * (pear vs pineapple, ginger vs birch). Counts how many of each side's signature the other lacks.
+ */
+export function signatureMismatch(a: Scent, b: Scent): number {
+  const sig = (s: Scent) => [...s.notes.top.slice(0, 2), ...s.notes.heart.slice(0, 1)].map(coreNote);
+  const has = (s: Scent, c: string) => tiered(s).some((x) => sameNote(x.c, c));
+  return sig(a).filter((c) => !has(b, c)).length + sig(b).filter((c) => !has(a, c)).length;
 }
 
 export function overlapLevel(a: Scent, b: Scent): { level: Overlap; dist: number; shared: string[] } {
-  const dist = signatureDistance(a.profile, b.profile);
-  const shared = sharedNotes(a, b);
-  let level: Overlap = dist <= 1.2 ? 'substantial' : dist <= 2.4 ? 'moderate' : 'minor';
-  if (shared.length >= 3 && level === 'minor' && dist <= 3) level = 'moderate';
-  if (shared.length >= 4 && level === 'moderate' && dist <= 1.8) level = 'substantial';
-  return { level, dist, shared };
+  const sig = signatureDistance(a.profile, b.profile);
+  const notes = noteOverlap(a, b);
+  // Notes pull the effective distance in (accord vectors alone miss two scents built from the same materials),
+  // and different signature notes push it out (accord vectors alone call pear and pineapple the same fruit).
+  const dist = sig - 0.12 * Math.min(notes.score, 8) + 0.35 * Math.max(0, signatureMismatch(a, b) - 2);
+  const level: Overlap = dist <= 1.2 ? 'substantial' : dist <= 2.4 ? 'moderate' : 'minor';
+  return { level, dist, shared: sharedNotes(a, b) };
 }
 
 export function practicalProfile(s: Scent): string[] {
@@ -63,7 +109,13 @@ export interface Advice {
 export function advise(item: WishlistItem | Scent, collection: Fragrance[], references: Reference[] = []): Advice {
   const active = collection.filter((f) => f.status === 'owned' || f.status === 'considering');
   const weightOf = (f: Fragrance) => (f.status === 'considering' ? 0.5 : 1);
-  const closest = active.map((f) => ({ fragrance: f, ...overlapLevel(item, f) })).sort((a, b) => a.dist - b.dist).slice(0, 3);
+  const alternatives = 'alternativeTo' in item ? item.alternativeTo : [];
+  const closest = active.map((f) => {
+    const o = overlapLevel(item, f);
+    // A widely cited close alternative (dupe) is substantial overlap regardless of what the numbers say.
+    return alternatives.includes(f.id) ? { fragrance: f, ...o, level: 'substantial' as Overlap, dist: Math.min(o.dist, 1.2) } : { fragrance: f, ...o };
+  }).sort((a, b) => a.dist - b.dist).slice(0, 4);
+  const knownAlt = closest.filter((c) => alternatives.includes(c.fragrance.id) && c.fragrance.status === 'owned');
 
   // Gaps: profile dimensions and lanes my collection covers thinly.
   const coverage = (d: ProfileDim) => active.reduce((a, f) => a + (f.profile[d] >= 6 ? weightOf(f) : 0), 0);
@@ -90,6 +142,10 @@ export function advise(item: WishlistItem | Scent, collection: Fragrance[], refe
   if (gourmandLane) {
     verdict = 'not_priority';
     reasons.push(`Your gourmand lane is already covered (${active.filter((f) => laneOf(f.profile) === 'gourmand').map((f) => f.name).join(', ')}).`);
+  } else if (knownAlt.length) {
+    verdict = 'redundant';
+    reasons.push(`Likely redundant: ${knownAlt.map((c) => c.fragrance.name).join(' and ')} is a close alternative you already own.`);
+    if (knownAlt[0].shared.length) reasons.push(`Shared notes: ${knownAlt[0].shared.slice(0, 6).join(', ')}.`);
   } else if (substantialOwned.length) {
     verdict = thinDims.length >= 2 ? 'sample_first' : 'redundant';
     reasons.push(`Substantial overlap with ${substantialOwned.map((c) => c.fragrance.name).join(' and ')}.`);
@@ -97,6 +153,8 @@ export function advise(item: WishlistItem | Scent, collection: Fragrance[], refe
   } else if (thinDims.length || (laneIsThin && closest.filter((c) => c.level !== 'minor' && c.fragrance.status === 'owned').length <= 1)) {
     verdict = 'worthwhile';
     reasons.push(gapText);
+    const mod = closest.filter((c) => c.level === 'moderate' && c.fragrance.status === 'owned' && c.dist <= 1.8);
+    if (mod.length) reasons.push(`Closest you own: ${mod.map((c) => c.fragrance.name).join(', ')}${mod[0].shared.length ? ` (shares ${mod[0].shared.slice(0, 4).join(', ')})` : ''}, but the signature notes differ.`);
   } else {
     verdict = 'sample_first';
     reasons.push(closest[0].level === 'moderate'
