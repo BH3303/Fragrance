@@ -197,15 +197,20 @@ describe('seed data', () => {
       expect(['liquidbrun', 'naxos'], c.id).not.toContain(c.dominantId);
   });
 
-  it('includes the section 8 suggestions with their intended leads', () => {
+  it('scores the trios I suggested by the same rules as every other trio, with no hand-set tags', () => {
     const find = (ids: string[]) => parents.find((c) => setKey(c) === [...ids].sort().join('+'))!;
-    expect(find(['hero', 'bdc', 'evoke']).dominantId).toBe('hero');
-    expect(find(['hero', 'rochas', 'naxos']).ratio).toEqual([2, 1, 0.5]);
-    expect(find(['bdc', 'taif', 'supremacy']).dominantId).toBe('bdc');
-    expect(find(['rochas', 'myslf', 'infini']).dominantId).toBe('rochas');
-    expect(find(['hero', 'liquidbrun']).dominantId).toBe('hero');
-    expect(find(['taif', 'liquidbrun']).dominantId).toBe('taif');
-    expect(find(['rochas', 'evoke']).cohesion).toBeGreaterThanOrEqual(3);
+    const suggested = [['hero', 'bdc', 'evoke'], ['hero', 'rochas', 'naxos'], ['bdc', 'taif', 'supremacy'], ['rochas', 'myslf', 'infini'], ['hero', 'dynasty', 'naxos'], ['bubblebath', 'infini', 'evoke']];
+    for (const ids of suggested) {
+      const c = find(ids);
+      expect(c, ids.join('+')).toBeDefined();
+      expect(c.cohesion, c.id).toBeLessThanOrEqual(4);
+    }
+    // The hand-set ranges and occasions are gone; tags come from the notes.
+    expect(find(['hero', 'rochas', 'naxos']).tempRange).not.toEqual({ min: 15, max: 48 });
+    expect(find(['rochas', 'myslf', 'infini']).cohesion).toBeLessThan(3);
+    expect(parents.find((c) => c.id === 'p-hero-hawas')!.tempRange).not.toEqual({ min: 45, max: 68 });
+    // Tested history is still recorded.
+    expect(find(['hero', 'hawas', 'myslf']).testStatus).toBe('partial');
     for (const p of [['hero', 'myslf'], ['bdc', 'myslf'], ['polo67', 'bdc'], ['hero', 'supremacy'], ['hero', 'dynasty'],
       ['myslf', 'dynasty'], ['bdc', 'dynasty'], ['hero', 'infini'], ['sculpture', 'bubblebath'], ['taif', 'hero']])
       expect(find(p).cohesion, p.join('+')).toBeGreaterThanOrEqual(3);

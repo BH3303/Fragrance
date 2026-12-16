@@ -45,7 +45,6 @@ Everything lives only on the phone. **Settings → Export backup** downloads one
 | Tag/spray/description derivation | `src/data/derive.ts`, `src/data/build.ts` |
 | Scoring engine | `src/engine/score.ts` |
 | **Tunable weights** | `src/engine/config.ts` |
-| Your section 9 weather starting points | `src/data/weatherHints.ts` |
 | Purchase Advisor | `src/engine/advisor.ts` |
 | "Add with Claude" prompt and import validation | `src/lib/claudePrompt.ts` |
 | Weather (Open-Meteo forecast and geocoding) | `src/lib/weather.ts` |
@@ -63,7 +62,13 @@ Editing `scripts/seed/*` and re-running `npm run seed` regenerates the index. Bu
 
 ### Scoring
 
-Hard filters (bottle not owned/considering, combos you excluded by hand, >16°F outside a combo's range, low humidity tolerance on a muggy hot day, single-only mode), then a weighted sum of: temperature fit (window-average feels-like), warmth vs freshness, mugginess (dew point), sweetness in heat, wind and outdoor exposure, rain (minor), your weather starting points (minor; where a pick uses a bottle you no longer have, Naxos or MYSLF stands in for Liquid Brun), occasion, formality, setting, time of day, projection, duration, season (minor), a low drydown rating (penalty only), a nudge down for bottles you're considering letting go, cohesion, layering preference, and a recency penalty for anything worn in the last 1–3 days (configurable). Having worn, tested or liked a combo, or a bottle being a favorite, never raises its score; the recommendation just mentions it ("You've worn this before and rated it 5/5"). The top 3 are diversified by dominant fragrance and parent combo. "Surprise me" draws from the top 15 with score-weighted randomness.
+Hard filters (bottle not owned/considering, combos you excluded by hand, >16°F outside a combo's range, low humidity tolerance on a muggy hot day, single-only mode), then a weighted sum in three tiers:
+
+1. **Weather (heaviest):** temperature fit (feels-like averaged over the time you'll be out), warmth vs freshness, mugginess (dew point), sweetness in heat, wind and outdoor exposure, rain (minor).
+2. **What you're wearing and the occasion:** occasion, formality, outfit (dressed up → polished woods/iris/amber; athletic → fresh and light; casual → easygoing fresh/fruity; "Any" skips it), and projection — there's no projection dial; the target comes from the occasion and setting (class/work/interview quieter, going out louder, outdoors a bit more).
+3. **Details:** setting, time of day, duration ("Not sure" leaves it out), season, a low drydown rating (penalty only), a nudge down for bottles you're considering letting go, cohesion, layering preference, and a recency penalty for anything worn in the last 1–3 days (configurable).
+
+The recommendations are independent of picks you've suggested: your old weather starting points aren't used, and the trios you suggested are scored by the same rules as every other trio (no hand-set temperature ranges or occasions). Having worn, tested or liked a combo, or a bottle being a favorite, never raises its score; the recommendation just mentions it ("You've worn this before and rated it 5/5"). The top 3 are diversified by dominant fragrance and parent combo. "Surprise me" draws from the top 15 with score-weighted randomness.
 
 ### Purchase Advisor
 

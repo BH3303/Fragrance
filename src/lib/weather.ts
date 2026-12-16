@@ -51,7 +51,7 @@ export async function searchCity(name: string, signal?: AbortSignal): Promise<Ge
 }
 
 export const START_HOUR: Record<TimeOfDay, number> = { morning: 8, afternoon: 12, evening: 17, late_night: 21 };
-export const DURATION_HOURS: Record<Duration, number> = { short: 2, few_hours: 4, all_day: 10 };
+export const DURATION_HOURS: Record<Duration, number> = { short: 2, few_hours: 4, all_day: 10, unknown: 4 };
 
 /** Local wall-clock time at the location, as a Date whose UTC fields hold local values. */
 export function locationNow(f: Pick<Forecast, 'utcOffsetSeconds'>, now = new Date()): Date {

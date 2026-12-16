@@ -95,7 +95,7 @@ export const pairVariants: Record<string, Curated['variants']> = {
   ],
 };
 export const pairOverrides: Record<string, Partial<Curated>> = {
-  'hero+hawas': { sprays: [4, 2], testStatus: 'tested', ratings: { overall: 5 }, tempRange: { min: 45, max: 68 },
+  'hero+hawas': { sprays: [4, 2], testStatus: 'tested', ratings: { overall: 5 },
     opening: 'Pear, saffron and pink pepper over smoky, dry cedar; fruity but grounded.',
     drydown: 'Dry balsamic cedar with warm amber, rose and musk.',
     notes: 'Tested and loved. Great in cool, rainy weather around 50-65°F.' },

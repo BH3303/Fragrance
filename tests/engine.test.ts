@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import seedJson from '../src/data/seed.json';
 import { SeedSchema, type WearLog } from '../src/data/schema';
-import { blendProfile, cosine, profileVector } from '../src/data/derive';
-import { hintMatch } from '../src/data/weatherHints';
-import { dewPointF, groupId, rankAll, recommend, seasonFor, type EngineContext } from '../src/engine/score';
+import { blendProfile } from '../src/data/derive';
+import { dewPointF, groupId, projectionTarget, rankAll, recommend, seasonFor, type EngineContext } from '../src/engine/score';
 import { SCENARIOS, DEFAULT_INPUTS } from './scenarios';
 
 const seed = SeedSchema.parse(seedJson);
 const F = new Map(seed.fragrances.map((f) => [f.id, f]));
-const blend = (ids: string[], ratio?: number[]) => profileVector(blendProfile(ids.map((i) => F.get(i)!), ratio ?? ids.map((_, k) => (k === 0 ? 2 : 1))));
 
 function ctx(over: Partial<EngineContext> = {}): EngineContext {
   const sc = SCENARIOS[0];
@@ -18,19 +16,19 @@ function ctx(over: Partial<EngineContext> = {}): EngineContext {
 
 describe('section 9 weather scenarios', () => {
   for (const sc of SCENARIOS) {
-    it(`${sc.name}: top 3 includes ${sc.first.join(' + ')} (or its owned stand-in) or a closely matching profile`, () => {
+    it(`${sc.name}: every top-3 pick suits the weather on its own merits`, () => {
       const top = recommend(ctx({ conditions: sc.conditions, inputs: { ...DEFAULT_INPUTS, ...sc.inputs }, now: new Date(sc.date) }));
       expect(top).toHaveLength(3);
-      const available = (id: string) => ['owned', 'considering'].includes(F.get(id)!.status);
-      const target = blend(sc.first);
-      // A pick that needs a bottle I no longer have also counts when its remaining partner leads a top-3 combo.
-      const partners = [sc.first, sc.alt].filter((s) => s.some((id) => !available(id))).flatMap((s) => s.filter(available));
-      const ok = top.some((r) => hintMatch(sc.first, r.combo.fragranceIds, available) || hintMatch(sc.alt, r.combo.fragranceIds, available)
-        || (r.combo.fragranceIds.length <= 2 && partners.includes(r.combo.dominantId))
-        || cosine(profileVector(blendProfile(r.combo.fragranceIds.map((i) => F.get(i)!), r.combo.ratio)), target) >= 0.95);
-      expect(ok, top.map((r) => r.combo.id).join(', ')).toBe(true);
-      // Liquid Brun is gone, so it never shows up.
-      expect(top.some((r) => r.combo.fragranceIds.includes('liquidbrun'))).toBe(false);
+      const t = sc.conditions.feelsF;
+      for (const r of top) {
+        const { min, max } = r.combo.tempRange;
+        expect(t, `${r.combo.id} ${min}-${max}`).toBeGreaterThanOrEqual(min - 6);
+        expect(t, `${r.combo.id} ${min}-${max}`).toBeLessThanOrEqual(max + 6);
+        const p = blendProfile(r.combo.fragranceIds.map((i) => F.get(i)!), r.combo.ratio);
+        if (t >= 80) { expect(p.sweetness, r.combo.id).toBeLessThanOrEqual(5); expect(p.warmth, r.combo.id).toBeLessThanOrEqual(5); }
+        if (t <= 40) expect(p.warmth, r.combo.id).toBeGreaterThanOrEqual(5);
+        expect(r.combo.fragranceIds).not.toContain('liquidbrun');
+      }
     });
   }
 
@@ -163,6 +161,42 @@ describe('recency, ratings and test status', () => {
       if (top.some((r) => groupId(r.combo) === 'p-hero-hawas')) inTop++;
     }
     expect(inTop).toBeLessThanOrEqual(5);
+  });
+});
+
+describe('inputs', () => {
+  const run = (over: Partial<typeof DEFAULT_INPUTS>, sc = SCENARIOS[3]) =>
+    recommend(ctx({ conditions: sc.conditions, now: new Date(sc.date), inputs: { ...DEFAULT_INPUTS, ...over } }));
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+  it('weighs weather first, then what I am wearing and the occasion', async () => {
+    const { WEIGHTS: W } = await import('../src/engine/config');
+    const weather = W.temperature + W.warmthFit + W.humidity + W.sweetInHeat;
+    expect(weather).toBeGreaterThan(2 * (W.occasion + W.formality + W.outfit + W.projection));
+    expect(Math.min(W.occasion, W.outfit)).toBeGreaterThan(Math.max(W.setting, W.timeOfDay, W.duration, W.season));
+    expect('startingPoint' in W).toBe(false);
+  });
+
+  it('derives projection from where I am going instead of a dial', () => {
+    expect(projectionTarget({ occasion: 'going_out', setting: 'outdoor' })).toBeGreaterThan(projectionTarget({ occasion: 'class', setting: 'indoor' }));
+    expect(projectionTarget({ occasion: 'interview', setting: 'indoor' })).toBeLessThan(3);
+    const proj = (occasion: typeof DEFAULT_INPUTS.occasion) => avg(rankAll(ctx({ conditions: SCENARIOS[3].conditions, inputs: { ...DEFAULT_INPUTS, occasion } })).slice(0, 15).map((r) => r.combo.projection));
+    expect(proj('going_out')).toBeGreaterThan(proj('work'));
+  });
+
+  it('leaves duration out of the score when I am not sure how long I will be out', () => {
+    const r = rankAll(ctx({ inputs: { ...DEFAULT_INPUTS, duration: 'unknown' } }));
+    expect(r.every((x) => !x.factors.some((f) => f.key === 'duration'))).toBe(true);
+    const allDay = rankAll(ctx({ inputs: { ...DEFAULT_INPUTS, duration: 'all_day' } }));
+    expect(allDay.some((x) => x.factors.some((f) => f.key === 'duration'))).toBe(true);
+  });
+
+  it('lets the outfit steer: athletic goes fresh and light, dressed up goes polished', () => {
+    const fresh = (rs: ReturnType<typeof run>) => avg(rs.map((r) => blendProfile(r.combo.fragranceIds.map((i) => F.get(i)!), r.combo.ratio).freshness));
+    const polish = (rs: ReturnType<typeof run>) => avg(rs.map((r) => { const p = blendProfile(r.combo.fragranceIds.map((i) => F.get(i)!), r.combo.ratio); return p.woody + p.powdery + p.creaminess; }));
+    expect(fresh(run({ outfit: 'athletic' }))).toBeGreaterThanOrEqual(fresh(run({ outfit: 'dressed_up' })));
+    expect(polish(run({ outfit: 'dressed_up', occasion: 'dinner' }))).toBeGreaterThanOrEqual(polish(run({ outfit: 'athletic', occasion: 'dinner' })));
+    expect(rankAll(ctx({ inputs: { ...DEFAULT_INPUTS, outfit: 'any' } })).every((x) => !x.factors.some((f) => f.key === 'outfit'))).toBe(true);
   });
 });
 

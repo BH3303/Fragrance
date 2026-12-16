@@ -6,7 +6,7 @@ import type { Seed } from '../src/data/schema';
 const s = seed as unknown as Seed;
 for (const sc of SCENARIOS) {
   const ctx = { fragrances: s.fragrances, combos: s.combos, wearLogs: [], conditions: sc.conditions, inputs: { ...DEFAULT_INPUTS, ...sc.inputs }, now: new Date(sc.date) };
-  console.log(`\n${sc.name}  (expect ${sc.first.join('+')} / alt ${sc.alt.join('+')})`);
+  console.log(`\n${sc.name}`);
   for (const r of recommend(ctx)) console.log('  TOP', r.score.toFixed(2), r.combo.id, r.combo.variantLabel, '|', r.why);
   console.log('  next:', rankAll(ctx).slice(0, 8).map((r) => `${r.combo.id}(${r.score.toFixed(1)})`).join(' '));
 }

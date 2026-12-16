@@ -1,10 +1,9 @@
 import {
   isRecommendable, OCCASION_LABELS,
-  type Combo, type Fragrance, type Season, type WearLog,
+  type Combo, type Fragrance, type Profile, type Season, type WearLog,
 } from '../data/schema';
 import { blendProfile, normalize } from '../data/derive';
 import { ENGINE, RELATED_OCCASIONS, WEIGHTS } from './config';
-import { WEATHER_HINTS, hintMatch } from '../data/weatherHints';
 import type { Conditions, Factor, Inputs, Recommendation } from './types';
 
 export interface EngineContext {
@@ -147,24 +146,6 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   const rainy = c.precipProb >= 50 || c.precipIn >= 0.05;
   add('rain', rainy ? clamp((p.woody + p.spicy - p.sweetness) / 10) : 0, W.rain);
 
-  // ---- your section 9 starting points (small nudge) ----
-  const rainNow = c.precipProb >= 50 || c.precipIn >= 0.05;
-  for (const h of WEATHER_HINTS) {
-    if (t < h.minF || t > h.maxF) continue;
-    if (h.precip === 'rain' && !rainNow) continue;
-    if (h.precip === 'dry' && rainNow) continue;
-    if (h.muggy === 'humid' && muggy === 'low') continue;
-    const available = (id: string) => { const f = frags.get(id); return !!f && (f.status === 'owned' || f.status === 'considering'); };
-    const first = hintMatch(h.first, combo.fragranceIds, available), alt = first ? null : hintMatch(h.alt, combo.fragranceIds, available);
-    const m = first ?? alt;
-    if (!m) continue;
-    const strength = (first ? 1 : 0.6) * (m.kind === 'standin' ? 0.8 : 1);
-    const why = m.kind === 'exact'
-      ? `One of your own picks for ${h.label.toLowerCase()} weather.`
-      : `Your ${h.label.toLowerCase()} pick, with ${m.replaced.map(([g, s]) => `${frags.get(s)!.name} standing in for ${frags.get(g)?.name ?? g}`).join(' and ')}.`;
-    add('startingPoint', strength, W.startingPoint, why);
-  }
-
   // ---- occasion ----
   const occ = inputs.occasion;
   const occRaw = combo.occasions.includes(occ) ? 1 : combo.occasions.some((o) => RELATED_OCCASIONS[occ]?.includes(o)) ? 0.3 : -0.7;
@@ -180,11 +161,15 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   if (inputs.setting === 'indoor' && combo.projection >= 5) add('setting', -0.5, W.setting);
   add('timeOfDay', combo.times.includes(inputs.time) ? 0.6 : -0.4, W.timeOfDay);
 
-  // ---- projection ----
-  const target = ENGINE.projectionTarget[inputs.projection];
+  // ---- outfit ----
+  const outfit = outfitFit(inputs.outfit, p, combo.projection);
+  if (outfit) add('outfit', outfit.raw, W.outfit, outfit.text);
+
+  // ---- projection: what suits where I'll be ----
+  const target = projectionTarget(inputs);
   add('projection', clamp(1 - Math.abs(combo.projection - target) / 1.5), W.projection);
 
-  // ---- duration ----
+  // ---- duration (skipped when I'm not sure) ----
   if (inputs.duration === 'all_day') add('duration', clamp((longevity - 3.3) / 1.5), W.duration,
     longevity >= 4 ? 'Lasts through a long day.' : undefined);
   if (inputs.duration === 'short') add('duration', clamp((3.5 - combo.projection) / 3), W.duration * 0.5);
@@ -218,6 +203,39 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
 
   const score = factors.reduce((a, f) => a + f.weighted, 0);
   return { score, factors, risks: [...new Set(risks)], history };
+}
+
+/** The projection that suits the occasion and setting (1-5). */
+export function projectionTarget(inputs: Pick<Inputs, 'occasion' | 'setting'>): number {
+  return (ENGINE.projectionByOccasion[inputs.occasion] ?? 3) + (ENGINE.projectionBySetting[inputs.setting] ?? 0);
+}
+
+/** How well a blend suits what I'm wearing; null when the outfit isn't set. */
+export function outfitFit(outfit: Inputs['outfit'], p: Profile, projection: number): { raw: number; text?: string } | null {
+  // Calibrated to the spread of my blends (e.g. "polish" runs about 3.6-4.6 from the 10th to 90th percentile).
+  const polish = (p.woody + p.powdery + p.creaminess + p.warmth) / 4;
+  switch (outfit) {
+    case 'dressed_up': {
+      // Polished: woods, iris, creamy amber; not loud fruit, literal soap or sporty freshness.
+      const raw = clamp((polish - 4.3) / 0.4 - Math.max(0, p.fruity - 4) / 3 - Math.max(0, p.soapy - 5) / 3 - Math.max(0, p.freshness - 6.5) / 2);
+      return { raw, text: raw > 0.3 ? 'Polished enough to go with dressing up.' : undefined };
+    }
+    case 'smart': {
+      const raw = clamp((polish - 4.1) / 0.6 - Math.max(0, p.sweetness - 4.5) / 2);
+      return { raw, text: raw > 0.3 ? 'Suits a smart-casual outfit.' : undefined };
+    }
+    case 'casual': {
+      const easy = (p.freshness + p.fruity + p.citrus) / 3;
+      const raw = clamp((easy - 3.5) / 1 - Math.max(0, projection - 4) / 2 - Math.max(0, polish - 4.8));
+      return { raw, text: raw > 0.3 ? 'Easygoing, like a casual outfit.' : undefined };
+    }
+    case 'athletic': {
+      const raw = clamp((p.freshness - 5.5) / 1.2 - Math.max(0, p.warmth - 4) / 1.5 - Math.max(0, p.sweetness - 3.5) / 1.5 - Math.max(0, projection - 3) / 2);
+      return { raw, text: raw > 0.3 ? 'Fresh and light enough for athletic wear.' : undefined };
+    }
+    default:
+      return null;
+  }
 }
 
 /** A plain note about my past with this combo, shown with the recommendation (it doesn't affect the score). */

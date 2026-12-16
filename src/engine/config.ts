@@ -3,20 +3,23 @@
  * Factor scores are roughly in [-1, 1]; weights scale how much each one matters.
  */
 export const WEIGHTS = {
-  temperature: 3.0,     // feels-like (window average) vs the combo's temp range
-  warmthFit: 2.2,       // warm/rich in the cold, fresh in the heat
-  humidity: 1.5,        // dew-point mugginess vs the combo's humidity tolerance
+  // 1) Weather comes first.
+  temperature: 3.2,     // feels-like (window average) vs the combo's temp range
+  warmthFit: 2.4,       // warm/rich in the cold, fresh in the heat
+  humidity: 1.6,        // dew-point mugginess vs the combo's humidity tolerance
   sweetInHeat: 2.0,     // penalty for sweetness when hot and muggy
   substance: 0.8,       // wind and long outdoor time favor projection + longevity
   rain: 0.2,            // rain alone decides little
-  startingPoint: 1.0,   // section 9 weather starting points (applies to the combo and its ratio variants)
+  // 2) Then what I'm wearing and the occasion.
   occasion: 1.6,
   formality: 1.0,       // interview/church/work: avoid loud or very sweet
-  setting: 0.6,
-  timeOfDay: 0.7,
-  projection: 1.0,
-  duration: 0.6,
-  season: 0.4,          // the calendar matters less than the thermometer
+  outfit: 1.1,          // dressed up -> polished; athletic -> fresh and light
+  projection: 0.8,      // target comes from the occasion and setting, not a dial
+  // 3) Smaller details.
+  setting: 0.5,
+  timeOfDay: 0.6,
+  duration: 0.4,        // ignored when I'm not sure how long I'll be out
+  season: 0.3,          // the calendar matters less than the thermometer
   ratings: 1.2,         // only penalizes a low drydown rating; liking something never boosts it
   tier: 0.5,            // only the nudge down for bottles I'm considering letting go
   cohesion: 0.6,
@@ -41,8 +44,13 @@ export const ENGINE = {
     { minF: 45, scale: 1 },
     { minF: -100, scale: 1.1 },
   ],
-  /** Projection wanted -> target combo projection (1-5 scale). */
-  projectionTarget: { 1: 1.8, 2: 2.8, 3: 3.5, 4: 4.5 } as Record<number, number>,
+  /** Projection that suits each occasion (1-5 scale), before the setting adjustment. */
+  projectionByOccasion: {
+    class: 2.8, work: 2.6, interview: 2.3, church: 2.3, home: 2.0, gym_errands: 2.3, travel: 2.8,
+    dinner: 3.2, date_night: 3.3, going_out: 4.2, game_day: 3.7,
+  } as Record<string, number>,
+  /** Outdoors needs a bit more to be noticed; indoors a bit less. */
+  projectionBySetting: { indoor: -0.3, outdoor: 0.4, mixed: 0 } as Record<string, number>,
   /** Default recency window in days (configurable in Settings). */
   recencyDays: 2,
 } as const;

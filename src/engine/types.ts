@@ -1,4 +1,4 @@
-import type { Combo, Duration, Occasion, Setting, TimeOfDay } from '../data/schema';
+import type { Combo, Duration, Occasion, Outfit, Setting, TimeOfDay } from '../data/schema';
 
 export type Mode = 'single' | 'layering' | 'surprise';
 
@@ -16,8 +16,10 @@ export interface Inputs {
   occasion: Occasion;
   setting: Setting;
   time: TimeOfDay;
+  /** How long I'll be out; 'unknown' leaves it out of the score. */
   duration: Duration;
-  projection: 1 | 2 | 3 | 4;
+  /** What I'm wearing. */
+  outfit: Outfit;
   mode: Mode;
 }
 

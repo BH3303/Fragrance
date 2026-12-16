@@ -15,7 +15,7 @@ import { pairs } from './seed/pairs';
 import { curatedTrios, pairOverrides, pairVariants, parentLabels, quads, type Curated } from './seed/curated';
 import { locations, references, wishlist } from './seed/wishlist';
 
-const SEED_FILE_VERSION = 3;
+const SEED_FILE_VERSION = 4;
 const F: Record<string, Fragrance> = Object.fromEntries(fragrances.map((f) => [f.id, f]));
 const name = (id: string) => F[id].name;
 /** Every bottle, including ones given away: their combos stay as history; the engine filters by status. */
@@ -161,9 +161,27 @@ for (let i = 0; i < all.length; i++)
     for (let k = j + 1; k < all.length; k++) {
       const set = [all[i], all[j], all[k]];
       const cur = CURATED_TRIOS.get(curatedKey(set));
-      if (cur) { trioEvals.push({ ids: cur.ids, ratio: cur.ratio, cohesion: cur.cohesion, reason: cur.reason, risks: [], cur }); continue; }
-      trioEvals.push(evaluateTrio(set));
+      const e = evaluateTrio(set);
+      if (cur) trioEvals.push(fromCurated(cur, e)); else trioEvals.push(e);
     }
+
+/**
+ * Trios you suggested (section 8) or tested are scored by the same rules as every other trio: the evaluator decides
+ * cohesion, lead and ratio. Your test history (a tested ratio, its sprays and notes) is kept as a record, and the
+ * hand-written descriptions are kept when the evaluator agrees on the lead. Hand-set temperature ranges, seasons and
+ * occasions are dropped so tags come from the notes like everywhere else.
+ */
+function fromCurated(cur: Curated, e: TrioEval): TrioEval & { cur?: Curated } {
+  const { tempRange: _t, occasions: _o, seasons: _s, cohesion: _c, reason: _re, ...text } = cur;
+  void _t; void _o; void _s; void _c; void _re;
+  const history = cur.testStatus && cur.testStatus !== 'prediction';
+  const sameLead = e.ids[0] === cur.ids[0];
+  if (history) return { ...e, ids: cur.ids, ratio: cur.ratio, reason: e.cohesion >= 3 ? cur.reason : e.reason, cur: text as Curated };
+  if (!sameLead) return e;
+  const { ratio: _r, sprays: _sp, ids: _i, ...desc } = text;
+  void _r; void _sp; void _i;
+  return { ...e, reason: e.cohesion >= 3 ? cur.reason : e.reason, cur: desc as Curated };
+}
 
 for (const t of trioEvals) {
   const parent = build({
@@ -193,7 +211,8 @@ function addVariants(parent: Combo, hand?: Curated['variants']) {
     for (const v of hand) {
       // A hand variant may flip the lead: reorder ids so the biggest share goes first.
       const order = ids.map((id, i) => ({ id, r: v.ratio[i], s: v.sprays?.[i] })).sort((a, b) => b.r - a.r);
-      specs.push({ ...v, ids: order.map((o) => o.id), ratio: order.map((o) => o.r), sprays: v.sprays ? order.map((o) => o.s!) : undefined });
+      // Tags come from the blend, not from hand-set occasions or temperatures.
+      specs.push({ ...v, occasions: undefined, tempRange: undefined, ids: order.map((o) => o.id), ratio: order.map((o) => o.r), sprays: v.sprays ? order.map((o) => o.s!) : undefined });
     }
   } else {
     const [dom, second] = ids;

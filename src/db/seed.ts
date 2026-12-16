@@ -15,7 +15,8 @@ export async function ensureSeeded(): Promise<void> {
   if (s.seedVersion !== null && count > 0) {
     if (SEED_VERSION > s.seedVersion) {
       const seed = await loadSeed();
-      if (s.seedVersion < 3) await applySeedCorrections(seed);
+      // Every seed update re-applies the corrected data while keeping my own state.
+      await applySeedCorrections(seed);
       await mergeNewSeed(seed);
     }
     return;

@@ -22,8 +22,14 @@ export const SETTINGS = ['indoor', 'outdoor', 'mixed'] as const;
 export type Setting = (typeof SETTINGS)[number];
 export const TIMES = ['morning', 'afternoon', 'evening', 'late_night'] as const;
 export type TimeOfDay = (typeof TIMES)[number];
-export const DURATIONS = ['short', 'few_hours', 'all_day'] as const;
+export const DURATIONS = ['short', 'few_hours', 'all_day', 'unknown'] as const;
 export type Duration = (typeof DURATIONS)[number];
+/** What I'm wearing. 'any' = not considered. */
+export const OUTFITS = ['any', 'casual', 'smart', 'dressed_up', 'athletic'] as const;
+export type Outfit = (typeof OUTFITS)[number];
+export const OUTFIT_LABELS: Record<Outfit, string> = {
+  any: 'Any', casual: 'Casual', smart: 'Smart casual', dressed_up: 'Dressed up', athletic: 'Athletic',
+};
 export const SEASONS = ['winter', 'spring', 'summer', 'fall'] as const;
 export type Season = (typeof SEASONS)[number];
 export const HUMIDITY = ['low', 'med', 'high'] as const;

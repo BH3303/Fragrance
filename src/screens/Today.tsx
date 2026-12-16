@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { setSetting, useSettings } from '../db/settings';
-import { OCCASIONS, OCCASION_LABELS, type Combo, type Fragrance, type WearLog, type WeatherSnapshot } from '../data/schema';
+import { OCCASIONS, OCCASION_LABELS, OUTFITS, OUTFIT_LABELS, type Combo, type Fragrance, type WearLog, type WeatherSnapshot } from '../data/schema';
 import { sprayString } from '../data/derive';
 import { groupId, mugginess, recommend, seasonFor } from '../engine/score';
 import type { Conditions, Inputs, Recommendation } from '../engine/types';
@@ -12,7 +12,7 @@ import { Chips, ComboBadges, Segmented, Sheet, TopBar } from '../ui/components';
 import { IconGear } from '../ui/icons';
 import { LogForm } from './WearLog';
 
-const DEFAULT_INPUTS: Omit<Inputs, 'time'> = { occasion: 'class', setting: 'mixed', duration: 'few_hours', projection: 2, mode: 'layering' };
+const DEFAULT_INPUTS: Omit<Inputs, 'time'> = { occasion: 'class', setting: 'mixed', duration: 'unknown', outfit: 'any', mode: 'layering' };
 
 export function Today() {
   const settings = useSettings();
@@ -28,7 +28,10 @@ export function Today() {
   // Load last-used inputs once; time of day always follows the clock on open.
   useEffect(() => {
     if (!settings || inputs) return;
-    setInputs({ ...DEFAULT_INPUTS, ...(settings.lastInputs ?? {}), time: defaultTimeOfDay(new Date().getHours()) } as Inputs);
+    // Older versions saved a projection dial; projection now comes from the occasion and setting.
+    const { projection: _p, ...saved } = (settings.lastInputs ?? {}) as Partial<Inputs> & { projection?: unknown };
+    void _p;
+    setInputs({ ...DEFAULT_INPUTS, ...saved, time: defaultTimeOfDay(new Date().getHours()) } as Inputs);
   }, [settings, inputs]);
   const update = (patch: Partial<Inputs>) => {
     const next = { ...inputs!, ...patch };
@@ -118,6 +121,9 @@ function WeatherCard({ forecast, win, status, onRefresh, locationName }: { forec
 function InputsCard({ inputs, update }: { inputs: Inputs; update: (p: Partial<Inputs>) => void }) {
   return (
     <div className="card stack">
+      <div><span className="label">What I'm wearing</span>
+        <Chips value={inputs.outfit} options={OUTFITS.map((o) => ({ value: o, label: OUTFIT_LABELS[o] }))} onChange={(outfit) => update({ outfit })} />
+      </div>
       <div><span className="label">Occasion</span>
         <Chips value={inputs.occasion} options={OCCASIONS.map((o) => ({ value: o, label: OCCASION_LABELS[o] }))} onChange={(occasion) => update({ occasion })} />
       </div>
@@ -128,10 +134,7 @@ function InputsCard({ inputs, update }: { inputs: Inputs; update: (p: Partial<In
         <Segmented value={inputs.time} onChange={(time) => update({ time })} options={[{ value: 'morning', label: 'Morning' }, { value: 'afternoon', label: 'Afternoon' }, { value: 'evening', label: 'Evening' }, { value: 'late_night', label: 'Late night' }]} />
       </div>
       <div><span className="label">How long I'll be out</span>
-        <Segmented value={inputs.duration} onChange={(duration) => update({ duration })} options={[{ value: 'short', label: 'Short' }, { value: 'few_hours', label: 'A few hours' }, { value: 'all_day', label: 'All day' }]} />
-      </div>
-      <div><span className="label">Projection</span>
-        <Segmented value={inputs.projection} onChange={(projection) => update({ projection })} options={[{ value: 1, label: 'Skin' }, { value: 2, label: 'Moderate' }, { value: 3, label: 'Noticeable' }, { value: 4, label: 'Loud' }]} />
+        <Segmented value={inputs.duration} onChange={(duration) => update({ duration })} options={[{ value: 'short', label: 'Short' }, { value: 'few_hours', label: 'A few hours' }, { value: 'all_day', label: 'All day' }, { value: 'unknown', label: 'Not sure' }]} />
       </div>
       <div><span className="label">Mode</span>
         <Segmented value={inputs.mode} onChange={(mode) => update({ mode })} options={[{ value: 'single', label: 'Single only' }, { value: 'layering', label: 'Layering OK' }, { value: 'surprise', label: 'Surprise me' }]} />
@@ -168,7 +171,7 @@ function Recommendations(props: {
     setShown(new Set([...shown, groupId(pick.combo)]));
   };
 
-  if (!cards.length) return <div className="card empty">Nothing fits these conditions. Try a different mode or projection.</div>;
+  if (!cards.length) return <div className="card empty">Nothing fits these conditions. Try a different mode or occasion.</div>;
   return (
     <>
       <div className="row between"><div className="section-title">Recommendations</div>
