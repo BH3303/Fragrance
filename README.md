@@ -19,9 +19,7 @@ The build uses relative paths, so `dist/` works at a domain root or in a sub-fol
 
 **Vercel**: import the repo; framework preset "Vite", build `npm run build`, output `dist`.
 
-**GitHub Pages**: push the repo, then either
-- run `npm run build` and publish `dist/` with `npx gh-pages -d dist`, or
-- add a workflow that runs `npm ci && npm run build` and uploads `dist` with `actions/upload-pages-artifact` + `actions/deploy-pages`, and set Settings → Pages → Source to "GitHub Actions".
+**GitHub Pages** (set up): `.github/workflows/deploy.yml` runs the tests, builds and publishes `dist/` on every push to `main`. One-time step: repo Settings → Pages → Source → **GitHub Actions**. The app is then at `https://<user>.github.io/<repo>/`. If the tests fail, nothing is deployed.
 
 HTTPS is required for the service worker (all three hosts provide it).
 
