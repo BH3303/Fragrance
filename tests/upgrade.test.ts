@@ -9,9 +9,9 @@ const seed = SeedSchema.parse(seedJson);
 
 describe('upgrading an installed app to the corrected seed', () => {
   it('takes the corrected data but keeps my own state, and wear logs follow renamed combos', async () => {
-    // An install from before the corrections: BDC still owned, old Hero notes, the tested trio stored under an older id.
+    // An install from before the corrections: Liquid Brun still kept, old Hero notes, the tested trio stored under an older id.
     const oldFrags = seed.fragrances.map((f) =>
-      f.id === 'bdc' ? { ...f, status: 'owned' as const, personalNotes: '' }
+      f.id === 'liquidbrun' ? { ...f, status: 'considering' as const, personalNotes: '' }
       : f.id === 'hero' ? { ...f, notes: { top: ['pine'], heart: ['benzoin'], base: ['cedar'] }, notesSource: '', tier: 'near_favorite' as const, personalNotes: 'My go-to.' } : f);
     const trio = seed.combos.find((c) => c.id === 't-hero-hawas-myslf')!;
     const oldTrio: Combo = { ...trio, id: 't-hero-myslf-hawas', fragranceIds: ['hero', 'myslf', 'hawas'], ratings: { overall: 4 } };
@@ -24,8 +24,10 @@ describe('upgrading an installed app to the corrected seed', () => {
 
     await applySeedCorrections(seed);
 
-    const bdc = (await db.fragrances.get('bdc'))!;
-    expect(bdc.status).toBe('gave_away');
+    const lb = (await db.fragrances.get('liquidbrun'))!;
+    expect(lb.status).toBe('gave_away');
+    expect(lb.personalNotes).toMatch(/Gave away/);
+    expect((await db.fragrances.get('bdc'))!.status).toBe('owned');
     const hero = (await db.fragrances.get('hero'))!;
     expect(hero.notes.top.join(' ')).toMatch(/cypriol/);
     expect(hero.notesSource).toBe('verified Dec 2026');

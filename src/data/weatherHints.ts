@@ -26,9 +26,9 @@ export const sameSet = (a: string[], b: string[]) => a.length === b.length && a.
 
 /**
  * Owned stand-ins for bottles that appear in the starting points but are gone.
- * Bleu de Chanel's job (fresh ambery woods backbone) falls to Hero's dry cedar or Dynasty's tea-cedar.
+ * Liquid Brun's job (dense, sweet cold-weather warmth) falls to Naxos's honey-tobacco or MYSLF's vanilla.
  */
-export const STAND_INS: Record<string, string[]> = { bdc: ['hero', 'dynasty'] };
+export const STAND_INS: Record<string, string[]> = { liquidbrun: ['naxos', 'myslf'] };
 
 /**
  * How a combo matches a starting-point set: 'exact', 'standin' (a gone bottle replaced by one of its stand-ins), or null.

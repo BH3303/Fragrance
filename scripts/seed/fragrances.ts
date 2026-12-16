@@ -21,8 +21,8 @@ const f = (x: F): Fragrance => ({ personalNotes: '', notesSource: V, ...x });
 
 export const fragrances: Fragrance[] = [
   f({
-    id: 'bdc', name: 'Bleu de Chanel', house: 'Chanel', version: 'EDP', status: 'gave_away', tier: 'favorite',
-    role: 'Versatile fresh aromatic woody, warmer and smoother than the EDT (gave away)',
+    id: 'bdc', name: 'Bleu de Chanel', house: 'Chanel', version: 'EDP', status: 'owned', tier: 'favorite',
+    role: 'Versatile fresh aromatic woody, warmer and smoother than the EDT; core favorite',
     notes: { top: ['citrus accord'], heart: ['ambery cedar', 'tonka', 'vanilla'], base: ['New Caledonian sandalwood', 'labdanum', 'musk'] },
     accords: ['aromatic', 'woody', 'amber', 'citrus', 'fresh'], family: 'Woody aromatic (ambery)',
     profile: prof([7, 6, 0, 3, 1, 1, 1, 1, 4, 8, 2, 5, 4]), projection: 3, longevity: 4,
@@ -31,7 +31,7 @@ export const fragrances: Fragrance[] = [
     times: ['morning', 'afternoon', 'evening', 'late_night'],
     openingPhrase: 'bright citrus over smooth ambery cedar',
     drydownPhrase: 'creamy sandalwood and labdanum with a soft tonka-vanilla warmth',
-    personalNotes: 'Gave away. Worn before with Liquid Brun.',
+    personalNotes: 'Worn before with Liquid Brun.',
   }),
   f({
     id: 'hero', name: 'Burberry Hero', house: 'Burberry', version: 'Parfum', status: 'owned', tier: 'favorite',
@@ -84,8 +84,8 @@ export const fragrances: Fragrance[] = [
     drydownPhrase: 'clean vetiver and sandalwood with a little patchouli',
   }),
   f({
-    id: 'liquidbrun', name: 'Liquid Brun', house: 'French Avenue (Afnan)', version: 'EDP', status: 'considering', tier: 'cold_favorite',
-    role: 'Sweet warm spicy gourmand (Althair-style); very strong; top tier in cold weather',
+    id: 'liquidbrun', name: 'Liquid Brun', house: 'French Avenue (Afnan)', version: 'EDP', status: 'gave_away', tier: 'cold_favorite',
+    role: 'Sweet warm spicy gourmand (Althair-style); very strong; top tier in cold weather (gave away)',
     notes: { top: ['cinnamon', 'cardamom', 'bergamot', 'orange blossom'], heart: ['bourbon vanilla', 'elemi'], base: ['praline', 'ambroxan', 'musk', 'guaiac wood'] },
     accords: ['vanilla', 'warm spicy', 'sweet', 'gourmand', 'cinnamon'], family: 'Gourmand amber',
     profile: prof([1, 2, 0, 9, 9, 3, 1, 0, 3, 4, 6, 9, 6]), projection: 5, longevity: 5,
@@ -94,7 +94,7 @@ export const fragrances: Fragrance[] = [
     times: ['evening', 'late_night'],
     openingPhrase: 'cinnamon, cardamom and bright orange blossom',
     drydownPhrase: 'dense praline and bourbon vanilla over dry guaiac and ambroxan',
-    personalNotes: 'Top tier in cold weather. Worn before with Bleu de Chanel.',
+    personalNotes: 'Gave away. Was top tier in cold weather. Worn before with Bleu de Chanel.',
   }),
   f({
     id: 'supremacy', name: 'Afnan Supremacy', house: 'Afnan', version: "Collector's Edition", status: 'owned', tier: 'near_favorite',

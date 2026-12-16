@@ -14,7 +14,8 @@ describe('Add with Claude', () => {
     const p = buildPrompt('collection', 'Velixir Icarus', seed.fragrances);
     expect(p).toContain('Velixir Icarus');
     expect(p).toContain('Expect 15 pairs and 105 trios');
-    expect(p).not.toContain('"id":"bdc"');
+    expect(p).not.toContain('"id":"liquidbrun"');
+    expect(p).toContain('"id":"bdc"');
     expect(p).toMatch(/NOTHING IS EXCLUDED/);
     expect(p).toMatch(/Bridges/);
     expect(p).toMatch(/notesSource/);

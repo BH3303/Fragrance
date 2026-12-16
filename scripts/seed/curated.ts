@@ -99,7 +99,7 @@ export const pairOverrides: Record<string, Partial<Curated>> = {
     opening: 'Pear, saffron and pink pepper over smoky, dry cedar; fruity but grounded.',
     drydown: 'Dry balsamic cedar with warm amber, rose and musk.',
     notes: 'Tested and loved. Great in cool, rainy weather around 50-65°F.' },
-  'bdc+liquidbrun': { testStatus: 'tested', notes: 'You\'ve worn this before (rating not recorded). BDC is gone now, so it\'s kept as history.' },
+  'bdc+liquidbrun': { testStatus: 'tested', notes: 'You\'ve worn this before (rating not recorded). Liquid Brun is gone now, so it\'s kept as history.' },
 };
 /** The parent label for hand-variant pairs. */
 export const parentLabels: Record<string, string> = { 'hero+hawas': 'Woody' };
@@ -226,10 +226,10 @@ export const quads: Curated[] = [
     drydown: 'Suede and tea, iris and rose musk on cedar.',
     occasions: ['class', 'work', 'travel', 'church'], tempRange: { min: 55, max: 88 },
   },
-  // ---- new in the verified-notes update (none use BDC) ----
+  // ---- new in the verified-notes update: lighter, BDC-free options built on the corrected notes ----
   {
     ids: ['hero', 'evoke', 'dynasty', 'infini'], ratio: [2, 1, 1, 0.5], cohesion: 4,
-    reason: 'A quiet office wood: Hero, Evoke and Dynasty all sit on cedar, with iris powder, suede and a musk cushion. Replaces the BDC office quad.',
+    reason: 'A quiet office wood: Hero, Evoke and Dynasty all sit on cedar, with iris powder, suede and a musk cushion. An alternative to the BDC office quad.',
     opening: 'Smoky cedar with neroli, pepper and ginger-rooibos.',
     drydown: 'Dry cedar with suede, soft iris turning soapy, and creamy musk.',
     occasions: ['work', 'interview', 'class', 'church'], tempRange: { min: 40, max: 75 },

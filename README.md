@@ -55,7 +55,7 @@ Everything lives only on the phone. **Settings → Export backup** downloads one
 ### The index
 
 * Note pyramids are the verified ones (Dec 2026; shown on each bottle's page). Profile scores are derived from them.
-* Every bottle has a solo entry. Bottles you gave away or sold (Bleu de Chanel) keep their combos as history — tick **Include bottles I no longer have** in Combos → Filters — but are never recommended. Bleu de Chanel + Liquid Brun is marked as worn before.
+* Every bottle has a solo entry. Bottles you gave away or sold (Liquid Brun) keep their combos as history — tick **Include bottles I no longer have** in Combos → Filters — but are never recommended. Bleu de Chanel + Liquid Brun is marked as worn before.
 * All 120 pairs and all 560 trios are stored with a cohesion score (1–5) and a one-line reason. **Nothing is excluded**: low cohesion (1–2) only ranks lower and is browsable under **Combos → Low 1–2**. The only way a combo leaves recommendations is **Exclude from recommendations** on its page (undo with **Allow in recommendations again**).
 * Blending logic: a shared bridge (orange blossom/neroli, lavender, vanilla, cedar, musk) in both hearts/bases lifts a pair's cohesion (musk only for pairs that already work; vanilla not between two already-sweet scents); three orange-blossom scents in one trio cost a point and carry a risk; MYSLF Le Parfum, Liquid Brun and Naxos are heavy bases — fewer sprays, applied lower, and the drydown says which one takes over; light performers (Bubble Bath, Pure Soap, Infini, Sculpture, Rochas) get more sprays for the same share.
 * 22 curated four-fragrance blends, each saying what it does that its trios and pairs don't (none with three orange-blossom scents).
@@ -65,7 +65,7 @@ Editing `scripts/seed/*` and re-running `npm run seed` regenerates the index. Bu
 
 ### Scoring
 
-Hard filters (bottle not owned/considering, combos you excluded by hand, >16°F outside a combo's range, low humidity tolerance on a muggy hot day, single-only mode), then a weighted sum of: temperature fit (window-average feels-like), warmth vs freshness, mugginess (dew point), sweetness in heat, wind and outdoor exposure, rain (minor), your weather starting points (minor; where a pick uses a bottle you no longer have, Hero or Dynasty stands in for Bleu de Chanel), occasion, formality, setting, time of day, projection, duration, season (minor), your ratings, test status, favorites, cohesion, layering preference, and a recency penalty for anything worn in the last 1–3 days (configurable). The top 3 are diversified by dominant fragrance and parent combo. "Surprise me" draws from the top 15 with score-weighted randomness.
+Hard filters (bottle not owned/considering, combos you excluded by hand, >16°F outside a combo's range, low humidity tolerance on a muggy hot day, single-only mode), then a weighted sum of: temperature fit (window-average feels-like), warmth vs freshness, mugginess (dew point), sweetness in heat, wind and outdoor exposure, rain (minor), your weather starting points (minor; where a pick uses a bottle you no longer have, Naxos or MYSLF stands in for Liquid Brun), occasion, formality, setting, time of day, projection, duration, season (minor), your ratings, test status, favorites, cohesion, layering preference, and a recency penalty for anything worn in the last 1–3 days (configurable). The top 3 are diversified by dominant fragrance and parent combo. "Surprise me" draws from the top 15 with score-weighted randomness.
 
 ### Purchase Advisor
 

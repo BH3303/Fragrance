@@ -15,10 +15,11 @@ describe('seed data', () => {
     expect(() => SeedSchema.parse(seedJson)).not.toThrow();
   });
 
-  it('has 15 bottles I have plus Bleu de Chanel kept as given away, with the exact versions', () => {
+  it('has 15 bottles I have plus Liquid Brun kept as given away, with the exact versions', () => {
     expect(seed.fragrances).toHaveLength(16);
     expect(ownedIds).toHaveLength(15);
-    expect(F.get('bdc')!.status).toBe('gave_away');
+    expect(F.get('liquidbrun')!.status).toBe('gave_away');
+    expect(F.get('bdc')!.status).toBe('owned');
     expect(F.get('bdc')!.version).toBe('EDP');
     expect(F.get('hero')!.version).toBe('Parfum');
     expect(F.get('myslf')!.version).toBe('Le Parfum');
@@ -27,7 +28,6 @@ describe('seed data', () => {
     expect(F.get('sculpture')!.version).toMatch(/original EDT/);
     expect(F.get('rochas')!.version).toMatch(/original EDT/);
     expect(F.get('polo67')!.status).toBe('considering');
-    expect(F.get('liquidbrun')!.status).toBe('considering');
   });
 
   it('uses the verified note pyramids', () => {

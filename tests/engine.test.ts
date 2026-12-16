@@ -29,8 +29,8 @@ describe('section 9 weather scenarios', () => {
         || (r.combo.fragranceIds.length <= 2 && partners.includes(r.combo.dominantId))
         || cosine(profileVector(blendProfile(r.combo.fragranceIds.map((i) => F.get(i)!), r.combo.ratio)), target) >= 0.95);
       expect(ok, top.map((r) => r.combo.id).join(', ')).toBe(true);
-      // Bleu de Chanel is gone, so it never shows up.
-      expect(top.some((r) => r.combo.fragranceIds.includes('bdc'))).toBe(false);
+      // Liquid Brun is gone, so it never shows up.
+      expect(top.some((r) => r.combo.fragranceIds.includes('liquidbrun'))).toBe(false);
     });
   }
 
@@ -64,7 +64,7 @@ describe('filters', () => {
   it('never recommends combos with a bottle I gave away, even ones I wore before', () => {
     for (const sc of SCENARIOS) {
       const ranked = rankAll(ctx({ conditions: sc.conditions, inputs: { ...DEFAULT_INPUTS, ...sc.inputs }, now: new Date(sc.date) }));
-      expect(ranked.some((r) => r.combo.fragranceIds.includes('bdc'))).toBe(false);
+      expect(ranked.some((r) => r.combo.fragranceIds.includes('liquidbrun'))).toBe(false);
     }
   });
 
