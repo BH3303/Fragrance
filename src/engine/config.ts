@@ -17,9 +17,8 @@ export const WEIGHTS = {
   projection: 1.0,
   duration: 0.6,
   season: 0.4,          // the calendar matters less than the thermometer
-  ratings: 1.2,
-  testStatus: 0.5,
-  tier: 0.5,
+  ratings: 1.2,         // only penalizes a low drydown rating; liking something never boosts it
+  tier: 0.5,            // only the nudge down for bottles I'm considering letting go
   cohesion: 0.6,
   complexity: 1.0,      // layering mode: pairs preferred, trios neutral, quads and solos slightly lower
   recency: 2.0,

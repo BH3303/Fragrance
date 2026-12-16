@@ -137,19 +137,32 @@ describe('recency, ratings and test status', () => {
     expect(scoreOf(ctx({ wearLogs: [log(['hero'], 3, 8)], recencyDays: 1 }), 'p-hero-hawas')).toBeCloseTo(base);
   });
 
-  it('boosts well-rated combos and flags low drydown ratings', () => {
+  it('does not boost combos I rated well, but mentions it; a low drydown rating still counts against', () => {
     const id = 'p-hero-evoke';
     const base = scoreOf(ctx(), id);
     const good = ctx({ wearLogs: [log(['hero', 'evoke'], 10, 6, { comboId: id, ratings: { opening: 5, drydown: 5 } })] });
     const bad = ctx({ wearLogs: [log(['hero', 'evoke'], 10, 6, { comboId: id, ratings: { opening: 4, drydown: 1 } })] });
-    expect(scoreOf(good, id)).toBeGreaterThan(base);
+    expect(scoreOf(good, id)).toBeCloseTo(base);
+    expect(rankAll(good).find((r) => r.combo.id === id)!.why).toMatch(/You've worn this once and rated it 5\/5\./);
     expect(scoreOf(bad, id)).toBeLessThan(base);
     expect(rankAll(bad).find((r) => r.combo.id === id)!.risks.join(' ')).toMatch(/drydown low/);
   });
 
-  it('gives tested combos a boost over the same combo as a prediction', () => {
+  it('gives tested combos and favorite bottles no edge, but says I have worn it', () => {
     const asPrediction = seed.combos.map((c) => (c.id === 'p-hero-hawas' ? { ...c, testStatus: 'prediction' as const, ratings: {} } : c));
-    expect(scoreOf(ctx(), 'p-hero-hawas')).toBeGreaterThan(scoreOf(ctx({ combos: asPrediction }), 'p-hero-hawas'));
+    expect(scoreOf(ctx(), 'p-hero-hawas')).toBeCloseTo(scoreOf(ctx({ combos: asPrediction }), 'p-hero-hawas'));
+    const noFavorites = seed.fragrances.map((f) => ({ ...f, tier: 'regular' as const }));
+    expect(scoreOf(ctx(), 'p-hero-hawas')).toBeCloseTo(scoreOf(ctx({ fragrances: noFavorites }), 'p-hero-hawas'));
+    expect(rankAll(ctx()).find((r) => r.combo.id === 'p-hero-hawas')!.why).toMatch(/You've worn this before and rated it 5\/5\./);
+  });
+
+  it('does not keep recommending a combo just because I have worn it', () => {
+    let inTop = 0;
+    for (const t of [40, 50, 58, 64, 70]) for (const occasion of ['class', 'dinner', 'work'] as const) {
+      const top = recommend(ctx({ conditions: { tempF: t, feelsF: t, humidity: 50, precipIn: 0, precipProb: 5, windMph: 6 }, inputs: { ...DEFAULT_INPUTS, occasion } }));
+      if (top.some((r) => groupId(r.combo) === 'p-hero-hawas')) inTop++;
+    }
+    expect(inTop).toBeLessThanOrEqual(5);
   });
 });
 

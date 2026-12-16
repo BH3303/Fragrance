@@ -89,7 +89,7 @@ export function adjustSprays(combo: Combo, c: Conditions, inputs: Inputs): Recor
   return Object.fromEntries(Object.entries(combo.sprays).map(([id, n]) => [id, Math.max(1, Math.round(n * s))]));
 }
 
-export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, Fragrance>, stats: Map<string, LogStats>, recency: Map<string, number>): { score: number; factors: Factor[]; risks: string[] } | null {
+export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, Fragrance>, stats: Map<string, LogStats>, recency: Map<string, number>): { score: number; factors: Factor[]; risks: string[]; history: string } | null {
   const W = { ...WEIGHTS, ...ctx.weights };
   const { conditions: c, inputs } = ctx;
   const members = combo.fragranceIds.map((id) => frags.get(id));
@@ -193,21 +193,15 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   const season = seasonFor(ctx.now);
   add('season', combo.seasons.includes(season) ? 0.5 : -0.5, W.season);
 
-  // ---- my ratings ----
+  // ---- my history: mentioned, never a boost ----
+  // Having worn, tested or liked a combo (or a bottle being a favorite) does not raise its score, so it competes
+  // on today's fit like everything else. Only a poor result counts against it: a combo whose drydown you rated low.
   const st = stats.get(combo.id);
   const overall = combo.ratings.overall ?? (st?.opening && st?.drydown ? (st.opening + st.drydown) / 2 : st?.opening ?? st?.drydown);
   const drydown = st?.drydown ?? combo.ratings.drydown;
-  if (overall !== undefined) add('ratings', clamp((overall - 3) / 2), W.ratings, overall >= 4 ? `You rated it ${Math.round(overall * 10) / 10}/5.` : undefined);
   if (drydown !== undefined && drydown <= 2) { add('ratings', -0.8, W.ratings); risks.push('You rated its drydown low before.'); }
+  const history = historyNote(combo, st?.n ?? 0, overall);
 
-  // ---- test status ----
-  const ts = combo.testStatus === 'tested' ? (overall === undefined || overall >= 3.5 ? 1 : 0) : combo.testStatus === 'partial' ? 0.4 : 0;
-  add('testStatus', ts, W.testStatus, combo.testStatus === 'tested' && ts > 0 ? 'Tested on your skin and it worked.' : undefined);
-
-  // ---- favorites ----
-  const dom = frags.get(combo.dominantId)!;
-  const tier = dom.tier === 'favorite' ? 1 : dom.tier === 'near_favorite' ? 0.5 : dom.tier === 'cold_favorite' ? (t < 50 ? 1 : 0) : 0;
-  add('tier', tier, W.tier);
   // Bottles I'm considering letting go get a nudge down, never a filter.
   const considering = fs.reduce((a, f, i) => a + (f.status === 'considering' ? w[i] : 0), 0);
   if (considering > 0) add('tier', -considering, W.tier);
@@ -223,7 +217,16 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   if (rec > 0) add('recency', -clamp(rec, 0, 1.5), W.recency);
 
   const score = factors.reduce((a, f) => a + f.weighted, 0);
-  return { score, factors, risks: [...new Set(risks)] };
+  return { score, factors, risks: [...new Set(risks)], history };
+}
+
+/** A plain note about my past with this combo, shown with the recommendation (it doesn't affect the score). */
+export function historyNote(combo: Pick<Combo, 'testStatus'>, wears: number, overall?: number): string {
+  const rated = overall !== undefined ? ` and rated it ${Math.round(overall * 10) / 10}/5` : '';
+  if (wears > 0) return `You've worn this ${wears === 1 ? 'once' : `${wears} times`}${rated}.`;
+  if (combo.testStatus === 'tested') return `You've worn this before${rated}.`;
+  if (combo.testStatus === 'partial') return `You've skin-tested this${rated}.`;
+  return rated ? `You rated it ${Math.round(overall! * 10) / 10}/5.` : '';
 }
 
 function whyText(factors: Factor[]): string {
@@ -248,7 +251,7 @@ export function rankAll(ctx: EngineContext): Recommendation[] {
   for (const combo of ctx.combos) {
     const r = scoreCombo(combo, ctx, frags, stats, recency);
     if (!r) continue;
-    out.push({ combo, score: r.score, factors: r.factors, why: whyText(r.factors), sprays: adjustSprays(combo, ctx.conditions, ctx.inputs), risks: r.risks });
+    out.push({ combo, score: r.score, factors: r.factors, why: [whyText(r.factors), r.history].filter(Boolean).join(' '), sprays: adjustSprays(combo, ctx.conditions, ctx.inputs), risks: r.risks });
   }
   return out.sort((a, b) => b.score - a.score);
 }
