@@ -146,10 +146,12 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   const rainy = c.precipProb >= 50 || c.precipIn >= 0.05;
   add('rain', rainy ? clamp((p.woody + p.spicy - p.sweetness) / 10) : 0, W.rain);
 
-  // ---- occasion ----
+  // ---- occasion ('any' skips it) ----
   const occ = inputs.occasion;
-  const occRaw = combo.occasions.includes(occ) ? 1 : combo.occasions.some((o) => RELATED_OCCASIONS[occ]?.includes(o)) ? 0.3 : -0.7;
-  add('occasion', occRaw, W.occasion, occRaw === 1 ? `A good fit for ${OCCASION_LABELS[occ].toLowerCase()}.` : undefined);
+  if (occ !== 'any') {
+    const occRaw = combo.occasions.includes(occ) ? 1 : combo.occasions.some((o) => RELATED_OCCASIONS[occ]?.includes(o)) ? 0.3 : -0.7;
+    add('occasion', occRaw, W.occasion, occRaw === 1 ? `A good fit for ${OCCASION_LABELS[occ].toLowerCase()}.` : undefined);
+  }
   if (['interview', 'church', 'work'].includes(occ)) {
     const loud = Math.max(0, combo.projection - 3) * 0.5 + Math.max(0, p.sweetness - 5) * 0.25;
     add('formality', -clamp(loud, 0, 1), W.formality);

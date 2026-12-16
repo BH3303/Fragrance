@@ -13,7 +13,8 @@ export interface Conditions {
 }
 
 export interface Inputs {
-  occasion: Occasion;
+  /** 'any' leaves the occasion out of the score. */
+  occasion: Occasion | 'any';
   setting: Setting;
   time: TimeOfDay;
   /** How long I'll be out; 'unknown' leaves it out of the score. */

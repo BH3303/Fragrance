@@ -184,6 +184,14 @@ describe('inputs', () => {
     expect(proj('going_out')).toBeGreaterThan(proj('work'));
   });
 
+  it('leaves the occasion out of the score when set to Any', () => {
+    const r = rankAll(ctx({ inputs: { ...DEFAULT_INPUTS, occasion: 'any' } }));
+    expect(r.length).toBeGreaterThan(0);
+    expect(r.every((x) => !x.factors.some((f) => f.key === 'occasion' || f.key === 'formality'))).toBe(true);
+    expect(recommend(ctx({ inputs: { ...DEFAULT_INPUTS, occasion: 'any' } }))).toHaveLength(3);
+    expect(projectionTarget({ occasion: 'any', setting: 'mixed' })).toBe(3);
+  });
+
   it('leaves duration out of the score when I am not sure how long I will be out', () => {
     const r = rankAll(ctx({ inputs: { ...DEFAULT_INPUTS, duration: 'unknown' } }));
     expect(r.every((x) => !x.factors.some((f) => f.key === 'duration'))).toBe(true);

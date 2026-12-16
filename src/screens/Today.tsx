@@ -125,7 +125,7 @@ function InputsCard({ inputs, update }: { inputs: Inputs; update: (p: Partial<In
         <Chips value={inputs.outfit} options={OUTFITS.map((o) => ({ value: o, label: OUTFIT_LABELS[o] }))} onChange={(outfit) => update({ outfit })} />
       </div>
       <div><span className="label">Occasion</span>
-        <Chips value={inputs.occasion} options={OCCASIONS.map((o) => ({ value: o, label: OCCASION_LABELS[o] }))} onChange={(occasion) => update({ occasion })} />
+        <Chips value={inputs.occasion} options={[{ value: 'any' as const, label: 'Any' }, ...OCCASIONS.map((o) => ({ value: o, label: OCCASION_LABELS[o] }))]} onChange={(occasion) => update({ occasion })} />
       </div>
       <div><span className="label">Setting</span>
         <Segmented value={inputs.setting} onChange={(setting) => update({ setting })} options={[{ value: 'indoor', label: 'Mostly indoors' }, { value: 'outdoor', label: 'Mostly outdoors' }, { value: 'mixed', label: 'Mixed' }]} />
@@ -179,7 +179,7 @@ function Recommendations(props: {
       {cards.map((r, i) => <RecCard key={r.combo.id + i} rec={r} names={names} rank={i + 1} onWear={() => setLogging(r)} onAnother={() => another(i)} />)}
       {logging && (
         <Sheet title="Log this wear" onClose={() => setLogging(null)}>
-          <LogForm initial={{ comboId: logging.combo.id, fragranceIds: logging.combo.fragranceIds, sprays: logging.sprays, occasion: inputs.occasion, weather: weatherSnap }}
+          <LogForm initial={{ comboId: logging.combo.id, fragranceIds: logging.combo.fragranceIds, sprays: logging.sprays, occasion: inputs.occasion === 'any' ? null : inputs.occasion, weather: weatherSnap }}
             onDone={() => setLogging(null)} />
         </Sheet>
       )}
