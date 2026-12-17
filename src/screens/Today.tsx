@@ -151,12 +151,18 @@ function Recommendations(props: {
   const [nonce, setNonce] = useState(0);
   /** Bottles I really feel like wearing: recommendations must include all of them. Not saved between visits. */
   const [mustInclude, setMustInclude] = useState<string[]>([]);
+  const [mustExclude, setMustExclude] = useState<string[]>([]);
+  const filterCount = mustInclude.length + mustExclude.length;
+  const clearFilter = () => { setMustInclude([]); setMustExclude([]); };
+  // A bottle is either wanted or left out, never both.
+  const include = (ids: string[]) => { setMustInclude(ids); setMustExclude(mustExclude.filter((x) => !ids.includes(x))); };
+  const exclude = (ids: string[]) => { setMustExclude(ids); setMustInclude(mustInclude.filter((x) => !ids.includes(x))); };
   const [filtering, setFiltering] = useState(false);
   const available = useMemo(() => fragrances.filter((f) => f.status === 'owned' || f.status === 'considering')
     .sort((a, b) => names[a.id].localeCompare(names[b.id])), [fragrances, names]);
-  const baseCtx = useMemo(() => ({ fragrances, combos, wearLogs: logs, conditions: win, inputs, now: new Date(), recencyDays, mustInclude }),
+  const baseCtx = useMemo(() => ({ fragrances, combos, wearLogs: logs, conditions: win, inputs, now: new Date(), recencyDays, mustInclude, mustExclude }),
     // Recompute when inputs, data, the filter or the window's weather change.
-    [fragrances, combos, logs, win.feelsF, win.humidity, win.precipProb, win.windMph, inputs, recencyDays, mustInclude]); // eslint-disable-line react-hooks/exhaustive-deps
+    [fragrances, combos, logs, win.feelsF, win.humidity, win.precipProb, win.windMph, inputs, recencyDays, mustInclude, mustExclude]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cards, setCards] = useState<Recommendation[]>([]);
   const [shown, setShown] = useState<Set<string>>(new Set());
   const [logging, setLogging] = useState<Recommendation | null>(null);
@@ -181,23 +187,30 @@ function Recommendations(props: {
       <div className="row between"><div className="section-title">Recommendations</div>
         <div className="row" style={{ gap: 6 }}>
           {inputs.mode === 'surprise' && <button className="btn small" onClick={() => setNonce(nonce + 1)}>Shuffle</button>}
-          <button className={`btn small ${mustInclude.length ? 'primary' : ''}`} onClick={() => setFiltering(true)} aria-label="Filter by fragrance">
-            Filter{mustInclude.length ? ` · ${mustInclude.length}` : ''}
+          <button className={`btn small ${filterCount ? 'primary' : ''}`} onClick={() => setFiltering(true)} aria-label="Filter by fragrance">
+            Filter{filterCount ? ` · ${filterCount}` : ''}
           </button>
         </div>
       </div>
-      {mustInclude.length > 0 && (
-        <div className="row between small" style={{ margin: '-4px 0 8px' }}>
-          <span>Only combos with <b>{mustInclude.map((id) => names[id]).join(' + ')}</b></span>
-          <button className="btn small" onClick={() => setMustInclude([])}>Clear</button>
+      {filterCount > 0 && (
+        <div className="row between small" style={{ margin: '-4px 0 8px', gap: 8 }}>
+          <span>
+            {mustInclude.length > 0 && <>Only combos with <b>{mustInclude.map((id) => names[id]).join(' + ')}</b></>}
+            {mustInclude.length > 0 && mustExclude.length > 0 && ' · '}
+            {mustExclude.length > 0 && <>{mustInclude.length ? 'without' : 'Leaving out'} <b>{mustExclude.map((id) => names[id]).join(', ')}</b></>}
+          </span>
+          <button className="btn small" onClick={clearFilter}>Clear</button>
         </div>
       )}
       {filtering && (
         <Sheet title="I feel like wearing…" onClose={() => setFiltering(false)}>
-          <p className="small muted">Pick one or more bottles. Recommendations will include every bottle you pick, still ranked for today's weather and plans.</p>
-          <MultiChips value={mustInclude} options={available.map((f) => ({ value: f.id, label: names[f.id] }))} onChange={setMustInclude} />
+          <p className="small muted">Recommendations still rank for today's weather and plans.</p>
+          <span className="label">Include (every bottle you pick)</span>
+          <MultiChips value={mustInclude} options={available.map((f) => ({ value: f.id, label: names[f.id] }))} onChange={include} />
+          <span className="label" style={{ marginTop: 14, display: 'block' }}>Leave out (none of these)</span>
+          <MultiChips value={mustExclude} options={available.map((f) => ({ value: f.id, label: names[f.id] }))} onChange={exclude} />
           <div className="row" style={{ gap: 8, marginTop: 14 }}>
-            <button className="btn grow" onClick={() => setMustInclude([])} disabled={!mustInclude.length}>Clear</button>
+            <button className="btn grow" onClick={clearFilter} disabled={!filterCount}>Clear</button>
             <button className="btn primary grow" onClick={() => setFiltering(false)}>Done</button>
           </div>
         </Sheet>
@@ -208,8 +221,8 @@ function Recommendations(props: {
   if (!cards.length) return (
     <>
       {header}
-      <div className="card empty">{mustInclude.length
-        ? `No combo includes ${mustInclude.map((id) => names[id]).join(' + ')}${inputs.mode === 'single' ? ' in single-only mode' : ''}. Try fewer bottles${inputs.mode === 'single' ? ' or Layering OK' : ''}.`
+      <div className="card empty">{filterCount
+        ? `Nothing matches your filter${inputs.mode === 'single' && mustInclude.length > 1 ? ' in single-only mode' : ''}. Try picking fewer bottles${inputs.mode === 'single' ? ' or Layering OK' : ''}.`
         : 'Nothing fits these conditions. Try a different mode or occasion.'}</div>
     </>
   );

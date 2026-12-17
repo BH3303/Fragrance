@@ -19,6 +19,8 @@ export interface EngineContext {
   exclude?: string[];
   /** Only combos that include every one of these bottles (the Today filter). */
   mustInclude?: string[];
+  /** Leave out any combo that uses one of these bottles (the Today filter). */
+  mustExclude?: string[];
   weights?: Partial<typeof WEIGHTS>;
 }
 
@@ -282,6 +284,7 @@ export function rankAll(ctx: EngineContext): Recommendation[] {
   const must = ctx.mustInclude ?? [];
   for (const combo of ctx.combos) {
     if (must.length && !must.every((id) => combo.fragranceIds.includes(id))) continue;
+    if (ctx.mustExclude?.some((id) => combo.fragranceIds.includes(id))) continue;
     const r = scoreCombo(combo, ctx, frags, stats, recency);
     if (!r) continue;
     out.push({ combo, score: r.score, factors: r.factors, why: [whyText(r.factors), r.history].filter(Boolean).join(' '), sprays: adjustSprays(combo, ctx.conditions, ctx.inputs), risks: r.risks });

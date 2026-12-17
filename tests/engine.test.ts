@@ -204,6 +204,16 @@ describe('inputs', () => {
     expect(rankAll(ctx({ mustInclude: ['hero'] })).map((r) => r.combo.id).filter((id) => all.includes(id))).toEqual(all);
   });
 
+  it('leaves out every combo that uses a bottle I exclude, and combines with include', () => {
+    const top = rankAll(ctx({ mustExclude: ['hero', 'bdc'] }));
+    expect(top.length).toBeGreaterThan(0);
+    expect(top.some((r) => r.combo.fragranceIds.includes('hero') || r.combo.fragranceIds.includes('bdc'))).toBe(false);
+    expect(recommend(ctx({ mustExclude: ['hero', 'bdc'] }))).toHaveLength(3);
+    const both = rankAll(ctx({ mustInclude: ['naxos'], mustExclude: ['hero'] }));
+    expect(both.length).toBeGreaterThan(0);
+    expect(both.every((r) => r.combo.fragranceIds.includes('naxos') && !r.combo.fragranceIds.includes('hero'))).toBe(true);
+  });
+
   it('lets a bottle I ask for through on the wrong day, with a warning', () => {
     const hot = SCENARIOS[5];
     const c2 = (mustInclude?: string[]) => ctx({ conditions: hot.conditions, now: new Date(hot.date), mustInclude });
