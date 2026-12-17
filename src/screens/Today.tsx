@@ -8,7 +8,7 @@ import { groupId, mugginess, recommend, seasonFor } from '../engine/score';
 import type { Conditions, Inputs, Recommendation } from '../engine/types';
 import { defaultTimeOfDay, describeCode, fetchForecast, locationNow, snapshot, windowConditions, type Forecast } from '../lib/weather';
 import { comboTitle, nameMap, useCombos, useFragrances, useLocations, useWearLogs } from '../lib/useData';
-import { Chips, ComboBadges, Segmented, Sheet, TopBar } from '../ui/components';
+import { Chips, ComboBadges, MultiChips, Segmented, Sheet, TopBar } from '../ui/components';
 import { IconGear } from '../ui/icons';
 import { LogForm } from './WearLog';
 
@@ -149,9 +149,14 @@ function Recommendations(props: {
 }) {
   const { inputs, win, fragrances, combos, logs, names, recencyDays, weatherSnap } = props;
   const [nonce, setNonce] = useState(0);
-  const baseCtx = useMemo(() => ({ fragrances, combos, wearLogs: logs, conditions: win, inputs, now: new Date(), recencyDays }),
-    // Recompute when inputs, data or the window's weather change.
-    [fragrances, combos, logs, win.feelsF, win.humidity, win.precipProb, win.windMph, inputs, recencyDays]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Bottles I really feel like wearing: recommendations must include all of them. Not saved between visits. */
+  const [mustInclude, setMustInclude] = useState<string[]>([]);
+  const [filtering, setFiltering] = useState(false);
+  const available = useMemo(() => fragrances.filter((f) => f.status === 'owned' || f.status === 'considering')
+    .sort((a, b) => names[a.id].localeCompare(names[b.id])), [fragrances, names]);
+  const baseCtx = useMemo(() => ({ fragrances, combos, wearLogs: logs, conditions: win, inputs, now: new Date(), recencyDays, mustInclude }),
+    // Recompute when inputs, data, the filter or the window's weather change.
+    [fragrances, combos, logs, win.feelsF, win.humidity, win.precipProb, win.windMph, inputs, recencyDays, mustInclude]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cards, setCards] = useState<Recommendation[]>([]);
   const [shown, setShown] = useState<Set<string>>(new Set());
   const [logging, setLogging] = useState<Recommendation | null>(null);
@@ -171,11 +176,46 @@ function Recommendations(props: {
     setShown(new Set([...shown, groupId(pick.combo)]));
   };
 
-  if (!cards.length) return <div className="card empty">Nothing fits these conditions. Try a different mode or occasion.</div>;
-  return (
+  const header = (
     <>
       <div className="row between"><div className="section-title">Recommendations</div>
-        {inputs.mode === 'surprise' && <button className="btn small" onClick={() => setNonce(nonce + 1)}>Shuffle</button>}</div>
+        <div className="row" style={{ gap: 6 }}>
+          {inputs.mode === 'surprise' && <button className="btn small" onClick={() => setNonce(nonce + 1)}>Shuffle</button>}
+          <button className={`btn small ${mustInclude.length ? 'primary' : ''}`} onClick={() => setFiltering(true)} aria-label="Filter by fragrance">
+            Filter{mustInclude.length ? ` · ${mustInclude.length}` : ''}
+          </button>
+        </div>
+      </div>
+      {mustInclude.length > 0 && (
+        <div className="row between small" style={{ margin: '-4px 0 8px' }}>
+          <span>Only combos with <b>{mustInclude.map((id) => names[id]).join(' + ')}</b></span>
+          <button className="btn small" onClick={() => setMustInclude([])}>Clear</button>
+        </div>
+      )}
+      {filtering && (
+        <Sheet title="I feel like wearing…" onClose={() => setFiltering(false)}>
+          <p className="small muted">Pick one or more bottles. Recommendations will include every bottle you pick, still ranked for today's weather and plans.</p>
+          <MultiChips value={mustInclude} options={available.map((f) => ({ value: f.id, label: names[f.id] }))} onChange={setMustInclude} />
+          <div className="row" style={{ gap: 8, marginTop: 14 }}>
+            <button className="btn grow" onClick={() => setMustInclude([])} disabled={!mustInclude.length}>Clear</button>
+            <button className="btn primary grow" onClick={() => setFiltering(false)}>Done</button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+
+  if (!cards.length) return (
+    <>
+      {header}
+      <div className="card empty">{mustInclude.length
+        ? `No combo includes ${mustInclude.map((id) => names[id]).join(' + ')}${inputs.mode === 'single' ? ' in single-only mode' : ''}. Try fewer bottles${inputs.mode === 'single' ? ' or Layering OK' : ''}.`
+        : 'Nothing fits these conditions. Try a different mode or occasion.'}</div>
+    </>
+  );
+  return (
+    <>
+      {header}
       {cards.map((r, i) => <RecCard key={r.combo.id + i} rec={r} names={names} rank={i + 1} onWear={() => setLogging(r)} onAnother={() => another(i)} />)}
       {logging && (
         <Sheet title="Log this wear" onClose={() => setLogging(null)}>

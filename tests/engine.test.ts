@@ -192,6 +192,29 @@ describe('inputs', () => {
     expect(projectionTarget({ occasion: 'any', setting: 'mixed' })).toBe(3);
   });
 
+  it('filters to combos that include every bottle I pick, still ranked for the weather', () => {
+    const top = recommend(ctx({ mustInclude: ['hero'] }));
+    expect(top).toHaveLength(3);
+    expect(top.every((r) => r.combo.fragranceIds.includes('hero'))).toBe(true);
+    const both = rankAll(ctx({ mustInclude: ['hero', 'hawas'] }));
+    expect(both.length).toBeGreaterThan(0);
+    expect(both.every((r) => r.combo.fragranceIds.includes('hero') && r.combo.fragranceIds.includes('hawas'))).toBe(true);
+    // Same order as the unfiltered ranking, just narrowed.
+    const all = rankAll(ctx()).filter((r) => r.combo.fragranceIds.includes('hero')).map((r) => r.combo.id);
+    expect(rankAll(ctx({ mustInclude: ['hero'] })).map((r) => r.combo.id).filter((id) => all.includes(id))).toEqual(all);
+  });
+
+  it('lets a bottle I ask for through on the wrong day, with a warning', () => {
+    const hot = SCENARIOS[5];
+    const c2 = (mustInclude?: string[]) => ctx({ conditions: hot.conditions, now: new Date(hot.date), mustInclude });
+    expect(rankAll(c2()).some((r) => r.combo.id === 's-naxos')).toBe(false);
+    const forced = rankAll(c2(['naxos']));
+    const solo = forced.find((r) => r.combo.id === 's-naxos')!;
+    expect(solo).toBeDefined();
+    expect(solo.risks.join(' ')).toMatch(/outside its comfort range/);
+    expect(recommend(c2(['naxos']))).toHaveLength(3);
+  });
+
   it('leaves duration out of the score when I am not sure how long I will be out', () => {
     const r = rankAll(ctx({ inputs: { ...DEFAULT_INPUTS, duration: 'unknown' } }));
     expect(r.every((x) => !x.factors.some((f) => f.key === 'duration'))).toBe(true);

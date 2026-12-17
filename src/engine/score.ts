@@ -17,6 +17,8 @@ export interface EngineContext {
   random?: () => number;
   /** Combo ids (or variant groups) already shown, for "Show another". */
   exclude?: string[];
+  /** Only combos that include every one of these bottles (the Today filter). */
+  mustInclude?: string[];
   weights?: Partial<typeof WEIGHTS>;
 }
 
@@ -99,9 +101,18 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   const t = c.feelsF;
   const { min, max } = combo.tempRange;
   const outside = t < min ? min - t : t > max ? t - max : 0;
-  if (outside > ENGINE.hardTempMarginF) return null;
+  // When I've asked for specific bottles, weather never hides a combo outright; it just ranks lower with a warning.
+  const forced = (ctx.mustInclude?.length ?? 0) > 0;
+  const weatherRisks: string[] = [];
+  if (outside > ENGINE.hardTempMarginF) {
+    if (!forced) return null;
+    weatherRisks.push(`Well outside its comfort range today (built for about ${min}–${max}°F).`);
+  }
   const muggy = mugginess(c);
-  if (muggy === 'high' && combo.humidity === 'low' && t >= ENGINE.hardHumidHeatF) return null;
+  if (muggy === 'high' && combo.humidity === 'low' && t >= ENGINE.hardHumidHeatF) {
+    if (!forced) return null;
+    weatherRisks.push('Not built for this much heat and humidity.');
+  }
 
   const fs = members as Fragrance[];
   const p = blendProfile(fs, combo.ratio);
@@ -109,7 +120,7 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   const factors: Factor[] = [];
   const add = (key: string, raw: number, weight: number, text?: string) =>
     factors.push({ key, raw, weighted: raw * weight, text });
-  const risks = [...combo.risks];
+  const risks = [...weatherRisks, ...combo.risks];
 
   // ---- temperature ----
   const center = (min + max) / 2, half = (max - min) / 2;
@@ -268,7 +279,9 @@ export function rankAll(ctx: EngineContext): Recommendation[] {
   const stats = logStatsByCombo(ctx.wearLogs);
   const recency = recencyPressure(ctx.wearLogs, ctx.now, ctx.recencyDays ?? ENGINE.recencyDays);
   const out: Recommendation[] = [];
+  const must = ctx.mustInclude ?? [];
   for (const combo of ctx.combos) {
+    if (must.length && !must.every((id) => combo.fragranceIds.includes(id))) continue;
     const r = scoreCombo(combo, ctx, frags, stats, recency);
     if (!r) continue;
     out.push({ combo, score: r.score, factors: r.factors, why: [whyText(r.factors), r.history].filter(Boolean).join(' '), sprays: adjustSprays(combo, ctx.conditions, ctx.inputs), risks: r.risks });
