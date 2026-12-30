@@ -15,7 +15,7 @@ import { pairs } from './seed/pairs';
 import { curatedTrios, pairOverrides, pairVariants, parentLabels, quads, type Curated } from './seed/curated';
 import { locations, references, wishlist } from './seed/wishlist';
 
-const SEED_FILE_VERSION = 5;
+const SEED_FILE_VERSION = 6;
 const F: Record<string, Fragrance> = Object.fromEntries(fragrances.map((f) => [f.id, f]));
 const name = (id: string) => F[id].name;
 /** Every bottle, including ones given away: their combos stay as history; the engine filters by status. */
