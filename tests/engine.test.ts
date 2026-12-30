@@ -169,12 +169,71 @@ describe('inputs', () => {
     recommend(ctx({ conditions: sc.conditions, now: new Date(sc.date), inputs: { ...DEFAULT_INPUTS, ...over } }));
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-  it('weighs weather first, then what I am wearing and the occasion', async () => {
+  it('weighs it like a chat answer: weather, then the occasion, then the outfit, then the time of day', async () => {
     const { WEIGHTS: W } = await import('../src/engine/config');
-    const weather = W.temperature + W.warmthFit + W.humidity + W.sweetInHeat;
-    expect(weather).toBeGreaterThan(2 * (W.occasion + W.formality + W.outfit + W.projection));
-    expect(Math.min(W.occasion, W.outfit)).toBeGreaterThan(Math.max(W.setting, W.timeOfDay, W.duration, W.season));
+    const weather = W.temperature + W.warmthFit + W.humidity;
+    const occasion = W.occasion + W.occasionFit + W.projection;
+    expect(weather).toBeGreaterThan(occasion);
+    expect(occasion).toBeGreaterThan(W.outfit);
+    expect(W.outfit).toBeGreaterThan(W.timeOfDay);
+    expect(W.timeOfDay).toBeGreaterThan(Math.max(W.setting, W.duration, W.season));
     expect('startingPoint' in W).toBe(false);
+  });
+
+  const at = (t: number, inputs: Partial<typeof DEFAULT_INPUTS>, over: Partial<EngineContext> = {}) => ctx({
+    conditions: { tempF: t, feelsF: t, humidity: 55, precipIn: 0, precipProb: 0, windMph: 5 },
+    now: new Date('2026-12-20T12:00:00'), inputs: { ...DEFAULT_INPUTS, ...inputs }, ...over,
+  });
+  const sweet = (r: { combo: { fragranceIds: string[]; ratio: number[] } }) => blendProfile(r.combo.fragranceIds.map((i) => F.get(i)!), r.combo.ratio).sweetness;
+
+  it('"Dinner with my professor, business casual, weather included": polished and not too sweet, in any weather', () => {
+    for (const t of [25, 45, 65, 80]) {
+      const top = recommend(at(t, { occasion: 'dinner', outfit: 'smart', time: 'evening', setting: 'indoor' }));
+      expect(top).toHaveLength(3);
+      for (const r of top) {
+        expect(sweet(r), `${t}°F ${r.combo.id}`).toBeLessThanOrEqual(6);
+        expect(r.combo.projection, `${t}°F ${r.combo.id}`).toBeLessThanOrEqual(4);
+        expect(r.factors.find((f) => f.key === 'occasionFit')!.raw, `${t}°F ${r.combo.id}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('a honey-tobacco cold-weather bottle does not win every cold day: morning class goes lighter', () => {
+    for (const t of [20, 30, 40]) {
+      const top = recommend(at(t, { occasion: 'class', outfit: 'casual', time: 'morning' }));
+      for (const r of top) {
+        expect(r.combo.fragranceIds, `${t}°F`).not.toContain('naxos');
+        expect(sweet(r), `${t}°F ${r.combo.id}`).toBeLessThanOrEqual(5);
+      }
+    }
+    // Across many cold situations no bottle leads more than ~3 in 4, and Naxos well under half.
+    const lead = new Map<string, number>();
+    let n = 0;
+    for (const t of [20, 30, 40]) for (const occasion of ['class', 'work', 'dinner', 'date_night', 'going_out', 'home', 'any'] as const)
+      for (const outfit of ['any', 'casual', 'smart', 'dressed_up'] as const) for (const time of ['morning', 'evening'] as const) {
+        n++;
+        for (const id of recommend(at(t, { occasion, outfit, time }))[0].combo.fragranceIds) lead.set(id, (lead.get(id) ?? 0) + 1);
+      }
+    expect((lead.get('naxos') ?? 0) / n).toBeLessThan(0.45);
+    for (const [id, c] of lead) expect(c / n, id).toBeLessThan(0.8);
+  });
+
+  it('still reaches for the rich, sweet bottles where they belong: cold date nights', () => {
+    const top = recommend(at(28, { occasion: 'date_night', outfit: 'dressed_up', time: 'evening' }));
+    expect(top.some((r) => r.combo.fragranceIds.some((id) => ['naxos', 'myslf', 'rochas'].includes(id)))).toBe(true);
+  });
+
+  it('judges every bottle in the blend for the occasion and time, not just the lead', () => {
+    const r = rankAll(at(30, { occasion: 'class', outfit: 'casual', time: 'morning' }));
+    const f = (id: string, key: string) => r.find((x) => x.combo.id === id)!.factors.filter((x) => x.key === key).reduce((a, x) => a + x.weighted, 0);
+    expect(f('p-rochas-naxos', 'occasion')).toBeLessThan(f('s-rochas', 'occasion'));
+    expect(f('p-rochas-naxos', 'timeOfDay')).toBeLessThan(f('s-rochas', 'timeOfDay'));
+    expect(f('p-rochas-naxos', 'occasionFit')).toBeLessThan(0);
+  });
+
+  it('casual clothes do not rule out woods in winter', () => {
+    const top = recommend(at(30, { occasion: 'class', outfit: 'casual', time: 'afternoon' }));
+    expect(top.some((r) => r.combo.fragranceIds.includes('hero'))).toBe(true);
   });
 
   it('derives projection from where I am going instead of a dial', () => {
@@ -187,7 +246,7 @@ describe('inputs', () => {
   it('leaves the occasion out of the score when set to Any', () => {
     const r = rankAll(ctx({ inputs: { ...DEFAULT_INPUTS, occasion: 'any' } }));
     expect(r.length).toBeGreaterThan(0);
-    expect(r.every((x) => !x.factors.some((f) => f.key === 'occasion' || f.key === 'formality'))).toBe(true);
+    expect(r.every((x) => !x.factors.some((f) => f.key === 'occasion' || f.key === 'occasionFit'))).toBe(true);
     expect(recommend(ctx({ inputs: { ...DEFAULT_INPUTS, occasion: 'any' } }))).toHaveLength(3);
     expect(projectionTarget({ occasion: 'any', setting: 'mixed' })).toBe(3);
   });

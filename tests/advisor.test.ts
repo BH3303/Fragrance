@@ -32,9 +32,9 @@ describe('purchase advisor', () => {
     const icarus = run('velixir-icarus').closest.find((c) => c.fragrance.id === 'supremacy')!;
     expect(icarus.level).not.toBe('substantial');
   });
-  it('sees Icarus overlapping Taif and Polo 67 without calling it redundant', () => {
+  it('sees Icarus overlapping Taif and Mango Ice without calling it redundant', () => {
     const a = run('velixir-icarus');
-    expect(a.closest.map((c) => c.fragrance.id)).toEqual(expect.arrayContaining(['polo67']));
+    expect(a.closest.map((c) => c.fragrance.id)).toEqual(expect.arrayContaining(['mangoice']));
     expect(a.closest.some((c) => ['taif', 'hawas'].includes(c.fragrance.id))).toBe(true);
     expect(a.verdict).not.toBe('redundant');
     expect(a.verdict).not.toBe('not_priority');

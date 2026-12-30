@@ -15,8 +15,8 @@ describe('seed data', () => {
     expect(() => SeedSchema.parse(seedJson)).not.toThrow();
   });
 
-  it('has 15 bottles I have plus Liquid Brun kept as given away, with the exact versions', () => {
-    expect(seed.fragrances).toHaveLength(16);
+  it('has 15 bottles I have plus Liquid Brun and Polo 67 kept as given away, with the exact versions', () => {
+    expect(seed.fragrances).toHaveLength(17);
     expect(ownedIds).toHaveLength(15);
     expect(F.get('liquidbrun')!.status).toBe('gave_away');
     expect(F.get('bdc')!.status).toBe('owned');
@@ -27,7 +27,9 @@ describe('seed data', () => {
     expect(F.get('supremacy')!.version).toBe("Collector's Edition");
     expect(F.get('sculpture')!.version).toMatch(/original EDT/);
     expect(F.get('rochas')!.version).toMatch(/original EDT/);
-    expect(F.get('polo67')!.status).toBe('considering');
+    expect(F.get('polo67')!.status).toBe('gave_away');
+    expect(F.get('mangoice')!.status).toBe('owned');
+    expect(F.get('mangoice')!.notes.top).toEqual(expect.arrayContaining(['mango', 'ginger']));
   });
 
   it('uses the verified note pyramids', () => {
@@ -65,17 +67,17 @@ describe('seed data', () => {
     for (const f of seed.fragrances) expect(parents.some((c) => c.fragranceIds.length === 1 && c.fragranceIds[0] === f.id)).toBe(true);
   });
 
-  it('stores all 120 pairs exactly once, each with a cohesion score and reason', () => {
+  it('stores all 136 pairs exactly once, each with a cohesion score and reason', () => {
     const pairs = byKind('pair');
-    expect(pairs).toHaveLength(120);
-    expect(new Set(pairs.map(setKey)).size).toBe(120);
+    expect(pairs).toHaveLength(136);
+    expect(new Set(pairs.map(setKey)).size).toBe(136);
     for (const p of pairs) { expect(p.cohesion).toBeGreaterThanOrEqual(1); expect(p.cohesionReason.length).toBeGreaterThan(10); }
   });
 
-  it('stores all 560 trios exactly once, each with a cohesion score and reason', () => {
+  it('stores all 680 trios exactly once, each with a cohesion score and reason', () => {
     const trios = byKind('trio');
-    expect(trios).toHaveLength(560);
-    expect(new Set(trios.map(setKey)).size).toBe(560);
+    expect(trios).toHaveLength(680);
+    expect(new Set(trios.map(setKey)).size).toBe(680);
     for (const t of trios) expect(t.cohesionReason.length).toBeGreaterThan(10);
     const strong = trios.filter((t) => !isLowCohesion(t)).length;
     expect(strong).toBeGreaterThanOrEqual(150);

@@ -8,7 +8,7 @@ const ALL_DAY = ['morning', 'afternoon', 'evening'] as const;
 
 export const wishlist: WishlistItem[] = [
   w({ id: 'velixir-icarus', name: 'Icarus', house: 'Velixir', status: 'candidate',
-    userNotes: 'Top candidate. Blue Talisman-style. Preferred over Maison Asrar Legacy. Overlaps with Hawas, Taif and Polo 67.',
+    userNotes: 'Top candidate. Blue Talisman-style. Preferred over Maison Asrar Legacy. Overlaps with Hawas, Taif and Mango Ice (Polo 67 is gone now).',
     notes: { top: ['pear', 'bergamot', 'mandarin', 'ginger'], heart: ['orange blossom'], base: ['musk', 'cedar'] },
     accords: ['fruity', 'fresh spicy', 'musky', 'woody'], family: 'Fruity musky woody',
     profile: prof([7, 6, 7, 4, 0, 3, 0, 1, 6, 5, 4, 3, 2]), projection: 3, longevity: 4,

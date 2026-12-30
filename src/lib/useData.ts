@@ -28,7 +28,7 @@ export function nameMap(frags: Fragrance[] | undefined): Record<string, string> 
 const SHORT: Record<string, string> = {
   bdc: 'BDC', hero: 'Hero', myslf: 'MYSLF', hawas: 'Hawas', polo67: 'Polo 67', liquidbrun: 'Liquid Brun',
   supremacy: 'Supremacy', naxos: 'Naxos', dynasty: 'Dynasty', puresoap: 'Pure Soap', bubblebath: 'Bubble Bath',
-  sculpture: 'Sculpture', taif: 'Taif', infini: 'Infini', rochas: 'Rochas', evoke: 'Evoke',
+  sculpture: 'Sculpture', taif: 'Taif', infini: 'Infini', rochas: 'Rochas', evoke: 'Evoke', mangoice: 'Mango Ice',
 };
 export function shortName(f: Pick<Fragrance, 'id' | 'name'>): string {
   return SHORT[f.id] ?? f.name;

@@ -12,7 +12,7 @@ export const MOOD: Record<string, string> = {
   bdc: 'Fresh', hero: 'Woody', myslf: 'Creamy floral', hawas: 'Fruity', polo67: 'Pear-fresh',
   liquidbrun: 'Gourmand', supremacy: 'Fruity-woody', naxos: 'Honeyed', dynasty: 'Tea',
   puresoap: 'Soap-clean', bubblebath: 'Soapy-creamy', sculpture: 'Bright', taif: 'Spiced citrus',
-  infini: 'Airy', rochas: 'Coffee', evoke: 'Powdery-clean',
+  infini: 'Airy', rochas: 'Coffee', evoke: 'Powdery-clean', mangoice: 'Mango',
 };
 
 const V = 'verified Dec 2026';
@@ -72,8 +72,8 @@ export const fragrances: Fragrance[] = [
     drydownPhrase: 'warm amber woods and musk with rose, frankincense and a little vanilla',
   }),
   f({
-    id: 'polo67', name: 'Ralph Lauren Polo 67', house: 'Ralph Lauren', version: 'EDT', status: 'considering', tier: 'regular',
-    role: 'Citrus-woody with fruit; reached for less',
+    id: 'polo67', name: 'Ralph Lauren Polo 67', house: 'Ralph Lauren', version: 'EDT', status: 'gave_away', tier: 'regular',
+    role: 'Citrus-woody with fruit; reached for less (gave away)',
     notes: { top: ['bergamot', 'aquatic accord', 'lavandin', 'pineapple accord'], heart: ['geranium', 'sunflower', 'clary sage'], base: ['Haitian vetiver', 'sandalwood', 'patchouli'] },
     accords: ['citrus', 'woody', 'fruity', 'aromatic', 'aquatic'], family: 'Citrus woody',
     profile: prof([8, 6, 5, 2, 0, 3, 0, 2, 2, 6, 1, 2, 1]), projection: 3, longevity: 3,
@@ -82,6 +82,7 @@ export const fragrances: Fragrance[] = [
     times: ['morning', 'afternoon'],
     openingPhrase: 'bergamot and pineapple with a watery lavandin freshness',
     drydownPhrase: 'clean vetiver and sandalwood with a little patchouli',
+    personalNotes: 'Gave away.',
   }),
   f({
     id: 'liquidbrun', name: 'Liquid Brun', house: 'French Avenue (Afnan)', version: 'EDP', status: 'gave_away', tier: 'cold_favorite',
@@ -219,5 +220,18 @@ export const fragrances: Fragrance[] = [
     times: ['morning', 'afternoon', 'evening'],
     openingPhrase: 'neroli and pepper over clean iris',
     drydownPhrase: 'creamy iris powder over cedar, turning soapier as it settles',
+  }),
+  f({
+    id: 'mangoice', name: 'Gulf Orchid Mango Ice', house: 'Gulf Orchid', version: 'EDP', status: 'owned', tier: 'regular',
+    role: 'Iced mango with ginger and lemon over a creamy caramel-vanilla musk; fruity warm-weather option',
+    notes: { top: ['ginger', 'mango', 'lemon', 'rhubarb'], heart: ['white flowers', 'amber', 'liquorice'], base: ['musk', 'caramel', 'chestnut', 'vanilla'] },
+    accords: ['fruity', 'tropical', 'sweet', 'fresh', 'vanilla'], family: 'Fruity (tropical)',
+    profile: prof([6, 4, 9, 5.5, 4, 2, 0, 0, 4, 1, 3, 3, 5]), projection: 4, longevity: 4,
+    tempRange: { min: 55, max: 88 }, humidity: 'med',
+    occasions: ['class', 'game_day', 'going_out', 'travel', 'date_night', 'home'],
+    times: ['morning', 'afternoon', 'evening'],
+    openingPhrase: 'icy mango with ginger, lemon and tart rhubarb',
+    drydownPhrase: 'creamy caramel-vanilla musk with a hint of chestnut',
+    personalNotes: 'New bottle (Dec 2026).',
   }),
 ];

@@ -1,5 +1,5 @@
 /**
- * Hand evaluation of all 120 pairs, re-judged against the verified note pyramids (Dec 2026).
+ * Hand evaluation of all 136 pairs, re-judged against the verified note pyramids (Dec 2026).
  * P(lead, support, handCohesion, ratio, reason, risks?) - the lead is listed first, ratio = [lead, support].
  * The generator then applies the bridge-note bonus (shared orange blossom/neroli, lavender, vanilla,
  * cedar or musk in the heart or base) to get the final cohesion. Nothing is excluded: low cohesion
@@ -151,4 +151,21 @@ export const pairs: PairEval[] = [
   P('evoke', 'infini', 4, [2, 1], 'Clean iris with a creamy musk cloud; the hot-and-humid pick.'),
   // ---- Rochas ----
   P('rochas', 'evoke', 2, [2, 1], 'Powdery iris with milky coffee can go dusty; forearm-test first.', ['Coffee plus powder can go dusty or muddy; forearm-test first.']),
+  // ---- Gulf Orchid Mango Ice (new, Dec 2026) ----
+  P('bdc', 'mangoice', 3, [2, 1], 'BDC\'s citrus woods with a juicy mango-ginger top; a fruity summer edge, though Mango Ice\'s caramel base sits sweeter than BDC.'),
+  P('hero', 'mangoice', 3, [2, 1], 'Dry smoky cedar under juicy mango, a fruity-woody pairing where Hero keeps the sweetness in check.'),
+  P('myslf', 'mangoice', 2, [2, 1], 'Two sweet vanilla bases; mango over orange-blossom vanilla turns syrupy.', ['Gets very sweet; keep Mango Ice light.']),
+  P('hawas', 'mangoice', 3, [2, 1], 'Pear and mango over warm amber: juicy and loud, sweet in the drydown.'),
+  P('polo67', 'mangoice', 4, [2, 1], 'Pineapple and mango: a tropical citrus-fruit pairing; Polo\'s vetiver dries out the caramel.'),
+  P('liquidbrun', 'mangoice', 1, [2, 1], 'Iced mango gets buried under praline and cinnamon.'),
+  P('supremacy', 'mangoice', 4, [2, 1], 'Pineapple-apple chypre with mango: fruitier and creamier, with Supremacy\'s moss keeping it dry.'),
+  P('naxos', 'mangoice', 1, [2, 1], 'Iced mango against honey-tobacco: no shared ground.'),
+  P('dynasty', 'mangoice', 3, [2, 1], 'Ginger in both; spiced red tea with a mango-raspberry fruit lift.'),
+  P('mangoice', 'puresoap', 2, [2, 1], 'Bar soap and sweet mango read as fruity shampoo.'),
+  P('bubblebath', 'mangoice', 3, [2, 1], 'Creamy coconut-milk musk with mango: a tropical smoothie feel.'),
+  P('sculpture', 'mangoice', 3, [2, 1], 'Lemon and orange blossom with mango; bright citrus-fruit over creamy amber.'),
+  P('taif', 'mangoice', 4, [2, 1], 'Ginger and lemon in both; mango adds juicy fruit to Taif\'s citrus-rose.'),
+  P('mangoice', 'infini', 4, [1, 1], 'Infini\'s creamy musk softens the mango into a clean fruity musk.'),
+  P('rochas', 'mangoice', 2, [2, 1], 'Vanilla links them, but milky coffee and iced mango clash.'),
+  P('evoke', 'mangoice', 3, [2, 1], 'Clean iris with juicy mango: powdery-fresh with a fruity lift.'),
 ];

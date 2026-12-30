@@ -3,7 +3,7 @@ import {
   type Combo, type Fragrance, type Profile, type Season, type WearLog,
 } from '../data/schema';
 import { blendProfile, normalize } from '../data/derive';
-import { ENGINE, RELATED_OCCASIONS, WEIGHTS } from './config';
+import { ENGINE, OCCASION_STYLE, RELATED_OCCASIONS, WEIGHTS } from './config';
 import type { Conditions, Factor, Inputs, Recommendation } from './types';
 
 export interface EngineContext {
@@ -126,14 +126,15 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
 
   // ---- temperature ----
   const center = (min + max) / 2, half = (max - min) / 2;
-  const tempRaw = outside > 0 ? clamp(0.7 - outside / 8) : 0.7 + 0.3 * (1 - Math.abs(t - center) / half);
+  // Inside the comfortable range it's nearly flat: a cold-weather specialist doesn't win just because it's cold.
+  const tempRaw = outside > 0 ? clamp(0.8 - outside / 12) : 0.85 + 0.15 * (1 - Math.abs(t - center) / half);
   add('temperature', tempRaw, W.temperature, `Built for about ${min}–${max}°F, and it feels like ${Math.round(t)}°F.`);
 
   // ---- warmth fit ----
   const cold = clamp((58 - t) / 25, 0, 1);
   const heat = clamp((t - 68) / 18, 0, 1);
-  // Cold rewards warmth up to a point (7+ is "warm enough"); heat penalizes warmth above 4 and rewards real freshness.
-  const warmthRaw = cold * clamp((p.warmth - 4.5) / 2.5) + heat * (-clamp((p.warmth - 4) / 3, 0, 1) + (p.freshness >= 6 ? 0.4 : 0));
+  // Cold rewards warmth up to "warm enough" (about 6) and no further; heat penalizes warmth above 4 and rewards real freshness.
+  const warmthRaw = cold * clamp((p.warmth - 4.5) / 1.5) + heat * (-clamp((p.warmth - 4) / 3, 0, 1) + (p.freshness >= 6 ? 0.4 : 0));
   add('warmthFit', clamp(warmthRaw), W.warmthFit,
     cold > 0.2 ? 'Its warmth suits the cold.' : heat > 0.2 ? 'Fresh enough for the heat.' : undefined);
 
@@ -160,21 +161,20 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   add('rain', rainy ? clamp((p.woody + p.spicy - p.sweetness) / 10) : 0, W.rain);
 
   // ---- occasion ('any' skips it) ----
+  // Every bottle in the blend counts by its share, so a small accent can't ride in on the lead's tags.
   const occ = inputs.occasion;
   if (occ !== 'any') {
-    const occRaw = combo.occasions.includes(occ) ? 1 : combo.occasions.some((o) => RELATED_OCCASIONS[occ]?.includes(o)) ? 0.3 : -0.7;
-    add('occasion', occRaw, W.occasion, occRaw === 1 ? `A good fit for ${OCCASION_LABELS[occ].toLowerCase()}.` : undefined);
+    const occRaw = fs.reduce((a, f, i) => a + w[i] * (f.occasions.includes(occ) ? 1 : f.occasions.some((o) => RELATED_OCCASIONS[occ]?.includes(o)) ? 0.3 : -0.7), 0);
+    add('occasion', occRaw, W.occasion, occRaw >= 0.9 ? `A good fit for ${OCCASION_LABELS[occ].toLowerCase()}.` : undefined);
+    const fit = occasionFit(occ, p);
+    add('occasionFit', fit.raw, W.occasionFit, fit.text);
+    if (fit.tooSweet) risks.push(`On the sweet, heavy side for ${OCCASION_LABELS[occ].toLowerCase()}.`);
   }
-  if (['interview', 'church', 'work'].includes(occ)) {
-    const loud = Math.max(0, combo.projection - 3) * 0.5 + Math.max(0, p.sweetness - 5) * 0.25;
-    add('formality', -clamp(loud, 0, 1), W.formality);
-  }
-  if (occ === 'gym_errands') add('formality', -clamp((p.warmth - 4) / 5, 0, 1), W.formality);
 
   // ---- setting / time ----
   add('setting', combo.settings.includes(inputs.setting) ? 0.5 : -0.5, W.setting);
   if (inputs.setting === 'indoor' && combo.projection >= 5) add('setting', -0.5, W.setting);
-  add('timeOfDay', combo.times.includes(inputs.time) ? 0.6 : -0.4, W.timeOfDay);
+  add('timeOfDay', timeFit(inputs.time, fs, w, p), W.timeOfDay);
 
   // ---- outfit ----
   const outfit = outfitFit(inputs.outfit, p, combo.projection);
@@ -220,6 +220,31 @@ export function scoreCombo(combo: Combo, ctx: EngineContext, frags: Map<string, 
   return { score, factors, risks: [...new Set(risks)], history };
 }
 
+/** How well a blend's character suits the occasion: sweetness and heaviness limits plus what it rewards. */
+export function occasionFit(occ: string, p: Profile): { raw: number; text?: string; tooSweet: boolean } {
+  const st = OCCASION_STYLE[occ];
+  if (!st) return { raw: 0, tooSweet: false };
+  const over = Math.max(0, p.sweetness - st.sweetMax) / 1.5 + Math.max(0, p.gourmand - st.gourmandMax) / 2;
+  // Rewards only add: a woody scent isn't wrong for class just because it isn't fresh.
+  const pos = (x: number) => clamp(x, 0, 1);
+  const polish = pos(((p.woody + p.powdery + p.creaminess + p.warmth) / 4 - 4.1) / 0.6);
+  const fresh = pos((p.freshness - 5) / 2);
+  const clean = pos(((p.soapy + p.musky) / 2 - 3.5) / 2);
+  const sensual = pos(((p.warmth + p.creaminess + p.sweetness) / 3 - 5) / 1.5);
+  const fruity = pos((p.fruity - 3) / 3);
+  const bonus = (st.polish ?? 0) * polish + (st.fresh ?? 0) * fresh + (st.clean ?? 0) * clean + (st.sensual ?? 0) * sensual + (st.fruity ?? 0) * fruity;
+  const raw = clamp(0.2 + bonus - over);
+  return { raw, tooSweet: over >= 0.8, text: raw >= 0.5 ? `The right character for ${OCCASION_LABELS[occ as keyof typeof OCCASION_LABELS]?.toLowerCase() ?? occ}.` : undefined };
+}
+
+/** Time of day: each bottle's own times by its share, and heavy sweetness costs more the earlier it is. */
+export function timeFit(time: Inputs['time'], fs: Fragrance[], w: number[], p: Profile): number {
+  const tags = fs.reduce((a, f, i) => a + w[i] * (f.times.includes(time) ? 0.6 : -0.4), 0);
+  const heavy = clamp((p.sweetness - 5) / 2, 0, 1) * 0.6 + clamp((p.gourmand - 3.5) / 3, 0, 1) * 0.4;
+  const early = { morning: 1, afternoon: 0.5, evening: 0, late_night: 0 }[time];
+  return clamp(tags - heavy * early);
+}
+
 /** The projection that suits the occasion and setting (1-5). */
 export function projectionTarget(inputs: Pick<Inputs, 'occasion' | 'setting'>): number {
   return (ENGINE.projectionByOccasion[inputs.occasion] ?? 3) + (ENGINE.projectionBySetting[inputs.setting] ?? 0);
@@ -240,8 +265,9 @@ export function outfitFit(outfit: Inputs['outfit'], p: Profile, projection: numb
       return { raw, text: raw > 0.3 ? 'Suits a smart-casual outfit.' : undefined };
     }
     case 'casual': {
+      // Casual is forgiving: easygoing scents get a little credit, only loud or very formal ones lose much.
       const easy = (p.freshness + p.fruity + p.citrus) / 3;
-      const raw = clamp((easy - 3.5) / 1 - Math.max(0, projection - 4) / 2 - Math.max(0, polish - 4.8));
+      const raw = clamp(0.2 + 0.4 * clamp((easy - 3.5) / 1.5) - Math.max(0, projection - 4) * 0.4 - Math.max(0, polish - 5) * 0.5);
       return { raw, text: raw > 0.3 ? 'Easygoing, like a casual outfit.' : undefined };
     }
     case 'athletic': {

@@ -15,7 +15,7 @@ import { pairs } from './seed/pairs';
 import { curatedTrios, pairOverrides, pairVariants, parentLabels, quads, type Curated } from './seed/curated';
 import { locations, references, wishlist } from './seed/wishlist';
 
-const SEED_FILE_VERSION = 4;
+const SEED_FILE_VERSION = 5;
 const F: Record<string, Fragrance> = Object.fromEntries(fragrances.map((f) => [f.id, f]));
 const name = (id: string) => F[id].name;
 /** Every bottle, including ones given away: their combos stay as history; the engine filters by status. */
@@ -92,10 +92,10 @@ for (const p of pairs) {
   if (cohesion >= 4) addVariants(parent, PAIR_VAR[key]);
 }
 
-// ---------- trios: evaluate all C(16,3) = 560; none are excluded, low cohesion just ranks lower ----------
+// ---------- trios: evaluate all C(17,3) = 680; none are excluded, low cohesion just ranks lower ----------
 const BACKBONE: Record<string, number> = {
   hero: 2, bdc: 1.5, myslf: 0.5, evoke: 0.5, taif: 0.5, dynasty: 0.7, supremacy: 0.5, rochas: 0.3, hawas: 0.5,
-  sculpture: 0.2, polo67: 0.2, infini: -1, puresoap: -1, bubblebath: -0.5, liquidbrun: -3, naxos: -3,
+  sculpture: 0.2, polo67: 0.2, infini: -1, puresoap: -1, bubblebath: -0.5, liquidbrun: -3, naxos: -3, mangoice: -0.3,
 };
 const curatedKey = (ids: string[]) => [...ids].sort().join('+');
 const CURATED_TRIOS = new Map(curatedTrios.map((c) => [curatedKey(c.ids), c]));
